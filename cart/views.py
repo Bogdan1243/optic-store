@@ -142,6 +142,9 @@ def cart_add(request):
 
     product = get_object_or_404(Product, id=product_id)
 
+    if not product.has_any_image:
+        return JsonResponse({'error': 'Acest produs nu este disponibil momentan.'}, status=400)
+
     if not product.in_stock or product.stock < product_qty:
         return JsonResponse({'error': 'Acest produs nu mai este în stoc.'}, status=400)
 

@@ -4,9 +4,10 @@ from .models import Product
 
 
 def nav_brands(request):
-    """Brands available per category, used by the navbar mega-menu."""
+    """Brands available per category (only products with images), used by the navbar mega-menu."""
     rows = (
-        Product.objects.values_list('category', 'brand')
+        Product.objects.with_images()
+        .values_list('category', 'brand')
         .distinct()
         .order_by('brand')
     )

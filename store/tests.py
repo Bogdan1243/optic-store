@@ -144,6 +144,7 @@ class SearchTestCase(TestCase):
             size='M',
             price=990.00,
             category='SUN',
+            image='products/test_rb2132.png',
         )
         self.p2 = Product.objects.create(
             brand='Armani Exchange',
@@ -152,6 +153,7 @@ class SearchTestCase(TestCase):
             size='M',
             price=400.00,
             category='OPT',
+            image='products/test_ax1019.png',
         )
 
     def test_search_by_brand_name(self):
@@ -188,6 +190,7 @@ class FavouritesTestCase(TestCase):
             size='M',
             price=990.00,
             category='SUN',
+            image='products/test_fav.png',
         )
 
     def test_toggle_favourite_and_view_page(self):
@@ -278,6 +281,7 @@ class StockAndOrderTestCase(TestCase):
             size='M',
             price=850.00,
             category='SUN',
+            image='products/test_rb2140.png',
         )
 
     def test_default_stock_is_one(self):
@@ -376,6 +380,7 @@ class LegalAndSecurityComplianceTestCase(TestCase):
             category='SUN',
             filter_category='4',
             manufacturer_info='Luxottica Group S.p.A., Milano',
+            image='products/test_sun.png',
         )
         self.opt_product = Product.objects.create(
             brand='Armani Exchange',
@@ -384,6 +389,7 @@ class LegalAndSecurityComplianceTestCase(TestCase):
             size='M',
             price=500.00,
             category='OPT',
+            image='products/test_opt.png',
         )
 
     def test_first_visit_sets_zero_cookies_and_no_external_fonts(self):
@@ -686,3 +692,72 @@ class LegalAndSecurityComplianceTestCase(TestCase):
         self.sun_product.refresh_from_db()
         self.assertEqual(self.sun_product.filter_category, '3')
         self.assertEqual(self.sun_product.manufacturer_info, 'EssilorLuxottica EU')
+
+
+class HiddenProductsWithoutImagesTestCase(TestCase):
+
+    def setUp(self):
+        self.visible = Product.objects.create(
+            brand='Vogue',
+            model_code='0VO5676',
+            color='Auriu',
+            size='M',
+            price=450.00,
+            category='OPT',
+            image='products/vogue_gold.png',
+        )
+        self.hidden = Product.objects.create(
+            brand='Vogue',
+            model_code='0VO5676',
+            color='Negru',
+            size='M',
+            price=450.00,
+            category='OPT',
+        )
+        self.gallery_only = Product.objects.create(
+            brand='Vogue',
+            model_code='0VO5677',
+            color='Roz',
+            size='M',
+            price=460.00,
+            category='OPT',
+        )
+        ProductImage.objects.create(product=self.gallery_only, image='products/gallery/vogue_roz.png')
+
+    def test_products_without_images_are_hidden_from_storefront(self):
+        shop_res = self.client.get('/shop/')
+        self.assertEqual(shop_res.status_code, 200)
+        shop_ids = [p.id for p in shop_res.context['products']]
+        self.assertIn(self.visible.id, shop_ids)
+        self.assertIn(self.gallery_only.id, shop_ids)
+        self.assertNotIn(self.hidden.id, shop_ids)
+
+        cat_res = self.client.get('/category/OPT/')
+        cat_ids = [p.id for p in cat_res.context['products']]
+        self.assertNotIn(self.hidden.id, cat_ids)
+
+        brand_res = self.client.get('/brand/Vogue/')
+        brand_ids = [p.id for p in brand_res.context['products']]
+        self.assertNotIn(self.hidden.id, brand_ids)
+
+        # Direct PDP & cart add are blocked for visitors
+        pdp_res = self.client.get(f'/product/{self.hidden.slug}/')
+        self.assertEqual(pdp_res.status_code, 404)
+
+        add_res = self.client.post('/cart/add/', {'action': 'post', 'product_id': self.hidden.id, 'product_qty': 1})
+        self.assertEqual(add_res.status_code, 400)
+
+        # Variants on visible sibling exclude the hidden variant
+        self.assertEqual(list(self.visible.get_all_variants()), [self.visible])
+
+    def test_list_products_without_images_command(self):
+        import io
+        from django.core.management import call_command
+
+        out = io.StringIO()
+        call_command('list_products_without_images', stdout=out)
+        output = out.getvalue()
+        self.assertIn('Products without images (hidden from storefront): 1', output)
+        self.assertIn(self.hidden.slug, output)
+        self.assertNotIn(self.visible.slug, output)
+        self.assertNotIn(self.gallery_only.slug, output)

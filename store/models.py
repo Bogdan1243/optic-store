@@ -8,7 +8,27 @@ from django.contrib.auth.models import User
 from .crypto import encrypt_rx_value, decrypt_rx_value
 
 
+class ProductQuerySet(models.QuerySet):
+    def with_images(self):
+        has_gallery = ProductImage.objects.filter(
+            product_id=models.OuterRef('pk')
+        ).exclude(image='').exclude(image__isnull=True)
+        return self.annotate(_has_gallery=models.Exists(has_gallery)).filter(
+            (~models.Q(image='') & models.Q(image__isnull=False)) | models.Q(_has_gallery=True)
+        )
+
+    def without_images(self):
+        has_gallery = ProductImage.objects.filter(
+            product_id=models.OuterRef('pk')
+        ).exclude(image='').exclude(image__isnull=True)
+        return self.annotate(_has_gallery=models.Exists(has_gallery)).filter(
+            (models.Q(image='') | models.Q(image__isnull=True)) & models.Q(_has_gallery=False)
+        )
+
+
 class Product(models.Model):
+    objects = ProductQuerySet.as_manager()
+
     slug = models.SlugField(max_length=200, unique=True, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     @property
@@ -38,6 +58,12 @@ class Product(models.Model):
     @property
     def in_stock(self):
         return self.stock > 0
+
+    @property
+    def has_any_image(self):
+        if self.image:
+            return True
+        return self.images.exclude(image='').exclude(image__isnull=True).exists()
 
     @property
     def get_image_url(self):
@@ -192,15 +218,15 @@ class Product(models.Model):
         ])
 
     def get_all_variants(self):
-        """Returns all products in the same model_code group, including self."""
+        """Returns all visible (with-image) products in the same model_code group, including self."""
         if self.model_code:
-            return Product.objects.filter(model_code=self.model_code).order_by('id')
-        return Product.objects.filter(id=self.id)
+            return Product.objects.with_images().filter(model_code=self.model_code).order_by('id')
+        return Product.objects.with_images().filter(id=self.id)
 
     def get_other_variants(self):
-        """Returns all other products in the same model_code group, excluding self."""
+        """Returns all other visible (with-image) products in the same model_code group, excluding self."""
         if self.model_code:
-            return Product.objects.filter(model_code=self.model_code).exclude(id=self.id).order_by('id')
+            return Product.objects.with_images().filter(model_code=self.model_code).exclude(id=self.id).order_by('id')
         return Product.objects.none()
 
     @property

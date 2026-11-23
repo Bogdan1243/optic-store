@@ -314,7 +314,7 @@ def paginate_products(products, request, per_page=20):
 
 
 def shop(request):
-    products = Product.objects.all()
+    products = Product.objects.with_images()
     sex_query = request.GET.get('sex')
     brand_query = request.GET.get('brand')
     search_query = request.GET.get('q', '').strip()
@@ -347,8 +347,8 @@ def shop(request):
 
 
 def filter_by_category(request, cat_code):
-    # 1. Grab only the products in this category ('SUN' or 'OPT')
-    products = Product.objects.filter(category=cat_code)
+    # 1. Grab only the visible products in this category ('SUN' or 'OPT')
+    products = Product.objects.with_images().filter(category=cat_code)
 
     # 2. Check if they are ALSO using the sidebar filters
     sex_query = request.GET.get('sex')
@@ -378,7 +378,8 @@ def filter_by_category(request, cat_code):
         'products': products,
         'title': page_title,
         'cat_code': cat_code,
-        'sidebar_brands': Product.objects.filter(category=cat_code)
+        'sidebar_brands': Product.objects.with_images()
+                                         .filter(category=cat_code)
                                          .values_list('brand', flat=True)
                                          .distinct().order_by('brand'),
         'sex_query': sex_query,
@@ -389,7 +390,7 @@ def filter_by_category(request, cat_code):
     })
 
 def filter_by_brand(request, brand_name):
-    products = Product.objects.filter(brand__icontains=brand_name)
+    products = Product.objects.with_images().filter(brand__icontains=brand_name)
     products = deduplicate_products_by_model(products)
     products = paginate_products(products, request, 20)
     return render(request, 'home.html', {
@@ -401,7 +402,7 @@ def filter_by_brand(request, brand_name):
 
 
 def filter_by_sex(request, sex_name):
-    products = Product.objects.filter(sex__iexact=sex_name)
+    products = Product.objects.with_images().filter(sex__iexact=sex_name)
     products = deduplicate_products_by_model(products)
     products = paginate_products(products, request, 20)
     return render(request, 'home.html', {
@@ -412,7 +413,8 @@ def filter_by_sex(request, sex_name):
 # --- 3. PRODUCTS & AR ---
 
 def product_detail(request, slug):
-    product = get_object_or_404(Product, slug=slug)
+    qs = Product.objects.all() if (request.user.is_authenticated and request.user.is_staff) else Product.objects.with_images()
+    product = get_object_or_404(qs, slug=slug)
     reviews = Review.objects.filter(product=product).order_by('-date_added')
 
     if request.method == 'POST':
@@ -439,7 +441,8 @@ def product_detail(request, slug):
     })
 
 def try_on(request, pk):
-    product = get_object_or_404(Product, pk=pk)
+    qs = Product.objects.all() if (request.user.is_authenticated and request.user.is_staff) else Product.objects.with_images()
+    product = get_object_or_404(qs, pk=pk)
     return render(request, 'try_on.html', {'product': product})
 
 # --- 4. USERS & AUTH ---
@@ -677,7 +680,7 @@ def favourites_view(request):
         except (ValueError, TypeError):
             pass
 
-    products_by_id = {p.id: p for p in Product.objects.filter(id__in=fav_ids)}
+    products_by_id = {p.id: p for p in Product.objects.with_images().filter(id__in=fav_ids)}
     favourite_products = [products_by_id[pid] for pid in fav_ids if pid in products_by_id]
 
     return render(request, 'favourites.html', {

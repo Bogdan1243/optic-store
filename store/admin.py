@@ -83,6 +83,24 @@ class ProductAdminForm(forms.ModelForm):
         return img
 
 
+class HasImageFilter(admin.SimpleListFilter):
+    title = "Are imagine?"
+    parameter_name = "has_image"
+
+    def lookups(self, request, model_admin):
+        return (
+            ('yes', 'Cu imagine (vizibile pe site)'),
+            ('no', 'Fără imagine (ascunse pe site)'),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() == 'yes':
+            return queryset.with_images()
+        if self.value() == 'no':
+            return queryset.without_images()
+        return queryset
+
+
 class ProductImageInline(admin.TabularInline):
     model = ProductImage
     extra = 1
@@ -90,13 +108,17 @@ class ProductImageInline(admin.TabularInline):
 
 class ProductAdmin(admin.ModelAdmin):
     form = ProductAdminForm
-    list_display = ('brand', 'model_code', 'slug', 'category', 'color', 'color_hex', 'size', 'price', 'stock', 'sex', 'created_at')
+    list_display = ('brand', 'model_code', 'slug', 'category', 'color', 'color_hex', 'size', 'price', 'stock', 'has_image_badge', 'sex', 'created_at')
     list_editable = ('stock',)
-    list_filter = ('category', 'sex', 'stock', 'progressive_friendly', 'frame_shape')
+    list_filter = (HasImageFilter, 'category', 'sex', 'stock', 'progressive_friendly', 'frame_shape')
     search_fields = ('brand', 'model_code', 'slug', 'color', 'description')
     readonly_fields = ('slug',)
     inlines = [ProductImageInline]
-    actions = ['export_selected_to_excel']
+    actions = ['export_selected_to_excel', 'export_missing_images_to_excel']
+
+    @admin.display(description="Imagine")
+    def has_image_badge(self, obj):
+        return "✅ Da" if obj.has_any_image else "❌ Ascuns (fără poză)"
 
     fieldsets = (
         ('Informații de Bază', {
@@ -177,6 +199,17 @@ class ProductAdmin(admin.ModelAdmin):
             content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         )
         response['Content-Disposition'] = 'attachment; filename="products_selected_export.xlsx"'
+        return response
+
+    @admin.action(description="❌ Exportă toate produsele fără imagine (.xlsx)")
+    def export_missing_images_to_excel(self, request, queryset):
+        missing_qs = Product.objects.without_images().order_by('brand', 'model_code', 'id')
+        content = export_products_to_xlsx(missing_qs)
+        response = HttpResponse(
+            content,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        response['Content-Disposition'] = 'attachment; filename="products_missing_images.xlsx"'
         return response
 
     def download_template_view(self, request):
