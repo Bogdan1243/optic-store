@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Verificare 2FA Admin — Imagister{% endblock %}
+{% block content %}
+<div class="container py-5 my-4" style="max-width: 480px;">
+    <div class="bg-white border p-4 p-md-5 shadow-sm">
+        <h1 class="premium-heading h3 mb-3">Verificare în 2 Pași (Admin)</h1>
+        <p class="small text-muted mb-4">
+            Introdu codul curent de 6 cifre din aplicația ta de autentificare pentru a accesa panoul de administrare.
+        </p>
+        <form method="POST">
+            {% csrf_token %}
+            <div class="mb-4">
+                <label for="totp_verify_code" class="small text-uppercase fw-bold mb-2 d-block">Cod TOTP (6 cifre)</label>
+                <input id="totp_verify_code" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" class="form-control rounded-0 py-3" required autofocus autocomplete="one-time-code" placeholder="123456">
+            </div>
+            <button type="submit" class="btn btn-premium w-100 py-3">Verifică &amp; Intră în Admin</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

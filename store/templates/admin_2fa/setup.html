@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Configurare 2FA Admin — Imagister{% endblock %}
+{% block content %}
+<div class="container py-5 my-4" style="max-width: 560px;">
+    <div class="bg-white border p-4 p-md-5 shadow-sm">
+        <h1 class="premium-heading h3 mb-3">Configurare 2FA pentru Admin</h1>
+        <p class="small text-muted mb-3">
+            Adaugă cheia de mai jos în aplicația ta de autentificare (Google Authenticator, 1Password, Authy) și introdu codul de 6 cifre pentru activare.
+        </p>
+
+        <div class="bg-light border p-3 mb-3">
+            <div class="small text-muted text-uppercase fw-bold mb-1">Cheie manuală (Base32)</div>
+            <code class="fs-6 text-dark user-select-all">{{ secret }}</code>
+        </div>
+
+        <div class="bg-light border p-3 mb-4">
+            <div class="small text-muted text-uppercase fw-bold mb-1">URI TOTP (otpauth)</div>
+            <code class="small text-break user-select-all">{{ otpauth_uri }}</code>
+        </div>
+
+        <form method="POST">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label for="totp_setup_code" class="small text-uppercase fw-bold mb-2 d-block">Cod de verificare (6 cifre)</label>
+                <input id="totp_setup_code" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" class="form-control rounded-0 py-2" required autocomplete="one-time-code" placeholder="123456">
+            </div>
+            <button type="submit" class="btn btn-premium w-100 py-3">Activează 2FA &amp; Continuă</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

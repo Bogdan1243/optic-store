@@ -21,7 +21,7 @@
 
                     {% for field in form %}
                         <div class="mb-4">
-                            <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
+                            <label for="{{ field.id_for_label }}" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
                                 {{ field.label }}
                                 {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
                             </label>
@@ -34,6 +34,10 @@
                             {% endfor %}
                         </div>
                     {% endfor %}
+
+                    <p class="small text-muted mb-3">
+                        Datele contului sunt prelucrate pentru administrarea contului și comenzilor tale, conform <a href="{% url 'privacy_policy' %}" class="text-dark text-decoration-underline">Politicii de Confidențialitate</a> și <a href="{% url 'terms_conditions' %}" class="text-dark text-decoration-underline">Termenilor și Condițiilor</a>.
+                    </p>
 
                     <button type="submit" class="btn btn-premium w-100 py-3 mb-4 mt-2">Înregistrează Contul</button>
                 </form>

@@ -1,26 +1,32 @@
 {% extends 'base.html' %}
+{% block title %}Contact — Imagister{% endblock %}
 
 {% block content %}
 <div class="container py-5 my-4">
-    <h1 class="premium-heading display-4 text-center mb-5">Contactează-ne 📞</h1>
-    
+    <h1 class="premium-heading display-4 text-center mb-5">Contactează-ne</h1>
+
     <div class="row g-4">
         <div class="col-md-5 mb-4">
             <div class="card border-0 shadow-sm rounded-0 h-100 p-4">
                 <div class="card-body">
-                    <h3 class="premium-heading card-title mb-3">Intră în Legătură</h3>
-                    <p class="text-muted small">Ai o întrebare legată de o comandă? Ai nevoie de ajutor în alegerea ramelor?</p>
+                    <h2 class="h3 premium-heading card-title mb-3">Intră în Legătură</h2>
+                    <p class="text-muted small">Ai o întrebare legată de o comandă sau produse? Echipa noastră îți stă la dispoziție.</p>
                     <hr class="my-4">
-                    <p><strong>📍 Sediul Central:</strong><br>
-                    Piața 25 Octombrie Nr.16<br>
-                    Satu Mare, România 440026</p>
-                    
-                    <p><strong>📞 Telefon:</strong><br>
-                    +40 771 692 975<br>
-                    09:00 - 17:00</p>
-                    
-                    <p><strong>📧 Email:</strong><br>
-                    clinica.imagister@gmail.com</p>
+                    <p class="small"><strong>Operator:</strong><br>
+                    {{ company_info.legal_name }}<br>
+                    CUI: {{ company_info.cui }} • Reg. Com.: {{ company_info.reg_com }}<br>
+                    Sediu social: {{ company_info.registered_address }}</p>
+
+                    <p class="small"><strong>Punct de Lucru / Retururi:</strong><br>
+                    {{ company_info.showroom_address }}</p>
+
+                    <p class="small"><strong>Telefon &amp; Program:</strong><br>
+                    <a href="tel:{{ company_info.phone }}" class="text-dark">{{ company_info.phone }}</a><br>
+                    {{ company_info.schedule }}</p>
+
+                    <p class="small mb-0"><strong>Email:</strong><br>
+                    Contact: <a href="mailto:{{ company_info.email }}" class="text-dark">{{ company_info.email }}</a><br>
+                    Date personale (GDPR): {{ company_info.privacy_email }}</p>
                 </div>
             </div>
         </div>
@@ -28,21 +34,40 @@
         <div class="col-md-7">
             <div class="card border-0 shadow-sm rounded-0 p-4">
                 <div class="card-body">
-                    <h3 class="premium-heading card-title mb-4">Trimite-ne un mesaj</h3>
-                    <form>
+                    <h2 class="h3 premium-heading card-title mb-4">Trimite-ne un mesaj</h2>
+                    <form method="POST" action="{% url 'contact' %}">
+                        {% csrf_token %}
+                        {{ form.website }}
+
                         <div class="mb-4">
-                            <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">Nume Complet</label>
-                            <input type="text" class="form-control rounded-0 py-3 px-3" placeholder="Ion Popescu" style="background-color: #fafafa; border: 1px solid #e5e5e5;">
+                            <label for="contact_name" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
+                                Nume Complet <span class="text-danger">*</span>
+                            </label>
+                            {{ form.name }}
+                            {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors|striptags }}</div>{% endif %}
                         </div>
+
                         <div class="mb-4">
-                            <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">Email</label>
-                            <input type="email" class="form-control rounded-0 py-3 px-3" placeholder="ion@example.com" style="background-color: #fafafa; border: 1px solid #e5e5e5;">
+                            <label for="contact_email" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
+                                Email <span class="text-danger">*</span>
+                            </label>
+                            {{ form.email }}
+                            {% if form.email.errors %}<div class="text-danger small mt-1">{{ form.email.errors|striptags }}</div>{% endif %}
                         </div>
+
                         <div class="mb-4">
-                            <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">Mesaj</label>
-                            <textarea class="form-control rounded-0 py-3 px-3" rows="4" style="background-color: #fafafa; border: 1px solid #e5e5e5;"></textarea>
+                            <label for="contact_message" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
+                                Mesaj <span class="text-danger">*</span>
+                            </label>
+                            {{ form.message }}
+                            {% if form.message.errors %}<div class="text-danger small mt-1">{{ form.message.errors|striptags }}</div>{% endif %}
                         </div>
-                        <button type="button" class="btn btn-premium w-100 py-3">Trimite Mesajul ✉️</button>
+
+                        <p class="small text-muted mb-3">
+                            Datele sunt utilizate exclusiv pentru a răspunde solicitării tale, conform <a href="{% url 'privacy_policy' %}" class="text-dark text-decoration-underline">Politicii de Confidențialitate</a>.
+                        </p>
+
+                        <button type="submit" class="btn btn-premium w-100 py-3">Trimite Mesajul</button>
                     </form>
                 </div>
             </div>

@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}Termeni și Condiții — Imagister{% endblock %}
+{% block content %}
+<div class="container py-5 my-4" style="max-width: 920px;">
+    <div class="mb-4">
+        <span class="badge bg-warning text-dark rounded-0 mb-2">DRAFT — NECESITĂ VALIDARE JURIDICĂ</span>
+        <h1 class="premium-heading display-5 fw-bold">Termeni și Condiții</h1>
+        <p class="text-muted small">Ultima actualizare: [DE COMPLETAT: Data] • Aplicabil conform OUG nr. 34/2014, Legii nr. 365/2002 și OUG nr. 140/2021</p>
+    </div>
+
+    <div class="bg-white border p-4 p-md-5" style="line-height: 1.75;">
+        <h2 class="h5 fw-bold mt-2">1. Identificarea Comerciantului</h2>
+        <p>
+            Site-ul <strong>imagistershop.ro</strong> este operat de <strong>{{ company_info.legal_name }}</strong>, persoană juridică română cu sediul social în {{ company_info.registered_address }}, înregistrată la Registrul Comerțului sub nr. <strong>{{ company_info.reg_com }}</strong>, CUI <strong>{{ company_info.cui }}</strong>, capital social: {{ company_info.capital_social }}.
+            {% if prescription_enabled %}<br>Aviz de funcționare ANMDMR (dispozitive medicale): <strong>{{ company_info.anmdmr_notice }}</strong>.{% endif %}
+        </p>
+        <p>
+            Punct de lucru / adresă retururi: {{ company_info.showroom_address }}<br>
+            Telefon: {{ company_info.phone }} ({{ company_info.schedule }}) • Email: <a href="mailto:{{ company_info.email }}">{{ company_info.email }}</a>
+        </p>
+
+        <h2 class="h5 fw-bold mt-4">1.2 Obiect și Domeniu de Aplicare</h2>
+        <p>
+            Prezenții Termeni și Condiții reglementează vânzarea la distanță a produselor afișate pe <strong>imagistershop.ro</strong> (ochelari de soare și rame pentru ochelari fără dioptrii{% if prescription_enabled %}, precum și lentile cu prescripție{% endif %}) către consumatori persoane fizice (B2C) și persoane juridice (B2B), în conformitate cu OUG nr. 34/2014, Legea nr. 365/2002 și OUG nr. 140/2021.
+        </p>
+
+        <h2 class="h5 fw-bold mt-4">2. Procesul de Comandă</h2>
+        <p>
+            Clientul poate comanda cu cont de utilizator sau fără cont (<em>guest checkout</em>). În pagina de finalizare sunt afișate produsele selectate, prețurile totale cu TVA inclus, costul de livrare și suma totală de plată. Prin apăsarea butonului <strong>„Comandă cu obligație de plată”</strong>, Clientul transmite o comandă fermă și este redirecționat către pagina securizată de plată a procesatorului <strong>Banca Transilvania (BT iPay)</strong>. Contractul la distanță se consideră încheiat la confirmarea plății și trimiterea confirmării pe suport durabil (e-mail).
+        </p>
+
+        <h2 class="h5 fw-bold mt-4">3. Prețuri, TVA și Reduceri (Omnibus)</h2>
+        <p>
+            Toate prețurile afișate pe site sunt exprimate în <strong>RON</strong> și reprezintă <strong>prețuri finale</strong> (toate taxele aplicabile incluse). Ochelarii de soare (fără dioptrii) includ TVA standard, iar ochelarii de vedere / ramele cu destinație medicală sunt scutiți de TVA conform art. 294 alin. (5) lit. c) din Codul Fiscal (detaliile fiscale apar distinct pe factura emisă). În cazul reducerilor de preț, prețul de referință afișat reprezintă cel mai mic preț practicat de Vânzător în ultimele 30 de zile anterioare reducerii, conform legislației în vigoare.
+        </p>
+
+        <h2 class="h5 fw-bold mt-4">4. Modalități de Plată și Livrare</h2>
+        <p>
+            Plata se realizează online cu cardul bancar (Visa / Mastercard, 3D Secure) prin procesatorul <strong>Banca Transilvania S.A. (BT iPay)</strong>, conform standardelor PCI DSS. Datele cardului nu sunt colectate sau stocate pe serverele Vânzătorului.
+            Livrarea se efectuează pe teritoriul României prin curier rapid ({{ company_info.courier_name }}), în termen estimat de <strong>3–5 zile lucrătoare</strong> (până la 7 zile lucrătoare în perioade aglomerate). {{ shipping_summary }}
+        </p>
+
+        <h2 class="h5 fw-bold mt-4">5. Dreptul de Retragere (14 Zile)</h2>
+        <p>
+            Consumatorul beneficiază de dreptul de retragere în termen de <strong>14 zile calendaristice</strong> de la primirea produsului, fără justificare. Costul direct al returnării este suportat de Client (cu excepția produselor defecte sau greșit livrate). Rambursarea sumelor (inclusiv costul livrării standard inițiale) se face în maximum 14 zile de la notificarea retragerii. Consultați <a href="{% url 'livrare_si_retur' %}">Politica de Livrare și Retur</a> și <a href="{% url 'formular_retur' %}">Formularul de Retur</a>.
+        </p>
+
+        <h2 class="h5 fw-bold mt-4">6. Garanția Legală de Conformitate și Reclamații</h2>
+        <p>
+            Toate produsele beneficiază de garanția legală de conformitate de <strong>2 ani</strong> de la livrare, conform <strong>OUG nr. 140/2021</strong>. Reclamațiile pot fi adresate la <a href="mailto:{{ company_info.email }}">{{ company_info.email }}</a> sau {{ company_info.phone }}, termenul de soluționare fiind de maximum <strong>{{ company_info.complaint_deadline|default:"15 zile lucrătoare" }}</strong>.
+        </p>
+
+        <h2 class="h5 fw-bold mt-4">7. Soluționarea Alternativă a Litigiilor (SAL)</h2>
+        <p>
+            În cazul unui litigiu nesoluționat amiabil, consumatorii pot accesa platforma de Soluționare Alternativă a Litigiilor gestionată de ANPC: <a href="https://reclamatiisal.anpc.ro" target="_blank" rel="noopener noreferrer">https://reclamatiisal.anpc.ro</a> (Ordin ANPC nr. 270/2026).
+        </p>
+    </div>
+</div>
+{% endblock %}

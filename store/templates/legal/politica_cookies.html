@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% block title %}Politica de Cookies — Imagister{% endblock %}
+{% block content %}
+<div class="container py-5 my-4" style="max-width: 960px;">
+    <div class="mb-4">
+        <span class="badge bg-warning text-dark rounded-0 mb-2">DRAFT — NECESITĂ VALIDARE JURIDICĂ</span>
+        <h1 class="premium-heading display-5 fw-bold">Politica de Cookies</h1>
+        <p class="text-muted small">Ultima actualizare: [DE COMPLETAT: Data] • Conform Legii nr. 506/2004 (art. 4 alin. 5) și GDPR</p>
+    </div>
+
+    <div class="bg-white border p-4 p-md-5" style="line-height: 1.75;">
+        <p>
+            La prima vizită pe site-ul <strong>imagistershop.ro</strong>, înainte de exprimarea acordului, <strong>nu este setat niciun cookie neesențial și nu sunt încărcate scripturi de tracking sau publicitate</strong>. Puteți accepta, refuza sau personaliza opțiunile oricând folosind butonul de mai jos sau linkul „Setări cookies” din subsol.
+        </p>
+
+        <div class="my-4">
+            <button type="button" data-open-cookie-settings class="btn btn-premium">Deschide Setări Cookies</button>
+        </div>
+
+        <h2 class="h5 fw-bold mt-4 mb-3">Inventar module cookie și stocare locală</h2>
+        <div class="table-responsive">
+            <table class="table table-bordered small align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Nume</th>
+                        <th>Furnizor</th>
+                        <th>Scop</th>
+                        <th>Durată</th>
+                        <th>Categorie</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>csrftoken</code></td>
+                        <td>imagistershop.ro (1st party)</td>
+                        <td>Protecție CSRF împotriva trimiterii neautorizate a formularelor</td>
+                        <td>1 an</td>
+                        <td>Strict necesar</td>
+                    </tr>
+                    <tr>
+                        <td><code>sessionid</code></td>
+                        <td>imagistershop.ro (1st party)</td>
+                        <td>Menține coșul, lista de favorite sau sesiunea autentificată (creat exclusiv la interacțiune)</td>
+                        <td>14 zile</td>
+                        <td>Strict necesar</td>
+                    </tr>
+                    <tr>
+                        <td><code>imagister_cookie_consent</code></td>
+                        <td>imagistershop.ro (Cookie + localStorage)</td>
+                        <td>Salvează preferințele de consimțământ și versiunea bannerului</td>
+                        <td>180 zile</td>
+                        <td>Strict necesar</td>
+                    </tr>
+                    <tr>
+                        <td>[DE COMPLETAT dacă se adaugă GA4/Meta]</td>
+                        <td>Terți (blocați implicit)</td>
+                        <td>Statistici sau marketing (active doar după consimțământ explicit)</td>
+                        <td>Conform furnizor</td>
+                        <td>Statistici / Marketing</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

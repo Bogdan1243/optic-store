@@ -5,6 +5,7 @@ from django.urls import reverse
 from datetime import timedelta
 import datetime
 from django.contrib.auth.models import User
+from .crypto import encrypt_rx_value, decrypt_rx_value
 
 
 class Product(models.Model):
@@ -19,6 +20,15 @@ class Product(models.Model):
     color_hex = models.CharField(max_length=30, blank=True, null=True, verbose_name="Cod Culoare / Hex (ex: #000000 sau #8B4513)")
     size = models.CharField(max_length=20)
     price= models.DecimalField(max_digits=10, decimal_places=2)
+    previous_price = models.DecimalField(
+        max_digits=10, decimal_places=2, blank=True, null=True,
+        verbose_name="Preț anterior (reducere)"
+    )
+    lowest_price_30d = models.DecimalField(
+        max_digits=10, decimal_places=2, blank=True, null=True,
+        verbose_name="Cel mai mic preț din ultimele 30 zile (Omnibus)"
+    )
+    price_updated_at = models.DateTimeField(blank=True, null=True, verbose_name="Ultima actualizare preț")
     stock = models.PositiveIntegerField(default=1, verbose_name="Stoc")
     image = models.ImageField(upload_to='products/%Y/%m/%d')
     ar_image = models.ImageField(upload_to='uploads/ar_images/', blank=True, null=True,
@@ -79,6 +89,24 @@ class Product(models.Model):
     progressive_friendly = models.BooleanField(default=False, verbose_name="Progressive friendly / Rețetă")
     age_group = models.CharField(max_length=50, blank=True, null=True, verbose_name="Grup de vârstă")
 
+    # Conformitate produs (Reg. UE 2016/425 & MDR 2017/745)
+    FILTER_CATEGORY_CHOICES = [
+        ('0', 'Categoria 0 (80–100% transmisie lumină)'),
+        ('1', 'Categoria 1 (43–80% transmisie lumină)'),
+        ('2', 'Categoria 2 (18–43% transmisie lumină)'),
+        ('3', 'Categoria 3 (8–18% transmisie lumină)'),
+        ('4', 'Categoria 4 (3–8% transmisie lumină — nu se folosesc la condus)'),
+    ]
+    ce_marked = models.BooleanField(default=True, verbose_name="Marcaj CE")
+    filter_category = models.CharField(
+        max_length=5, choices=FILTER_CATEGORY_CHOICES, blank=True, null=True,
+        verbose_name="Categorie filtru UV (0–4)"
+    )
+    manufacturer_info = models.CharField(
+        max_length=255, blank=True, null=True,
+        verbose_name="Producător / Importator UE"
+    )
+
     def __str__(self):
         return f"{self.brand} - {self.color} ({self.get_category_display()})"
 
@@ -107,6 +135,31 @@ class Product(models.Model):
         return slug
 
     def save(self, *args, **kwargs):
+        if self.pk:
+            old_row = Product.objects.filter(pk=self.pk).values('price', 'lowest_price_30d', 'price_updated_at').first()
+            if old_row and old_row['price'] is not None and self.price is not None:
+                from decimal import Decimal
+                old_price = Decimal(str(old_row['price']))
+                new_price = Decimal(str(self.price))
+                if new_price != old_price:
+                    if new_price < old_price:
+                        if not self.previous_price:
+                            self.previous_price = old_price
+                        recent = (
+                            old_row['price_updated_at'] is not None
+                            and old_row['price_updated_at'] >= timezone.now() - timedelta(days=30)
+                        )
+                        if recent and old_row['lowest_price_30d'] is not None:
+                            self.lowest_price_30d = min(Decimal(str(old_row['lowest_price_30d'])), old_price)
+                        else:
+                            self.lowest_price_30d = old_price
+                    self.price_updated_at = timezone.now()
+        else:
+            if self.lowest_price_30d is None and self.price is not None:
+                self.lowest_price_30d = self.price
+            if self.price_updated_at is None:
+                self.price_updated_at = timezone.now()
+
         if not self.slug:
             # Need pk for uniqueness check on first save
             if not self.pk:
@@ -115,6 +168,16 @@ class Product(models.Model):
                 kwargs.pop('force_insert', None)
             self.slug = self._generate_slug()
         super().save(*args, **kwargs)
+
+    @property
+    def has_active_discount(self):
+        return bool(self.previous_price and self.price and self.previous_price > self.price)
+
+    @property
+    def omnibus_reference_price(self):
+        if self.lowest_price_30d and self.lowest_price_30d > self.price:
+            return self.lowest_price_30d
+        return self.previous_price
 
     def get_absolute_url(self):
         return reverse('product_detail', kwargs={'slug': self.slug})
@@ -191,16 +254,27 @@ class ProductImage(models.Model):
         return f"Gallery Image ({self.id}) for {self.product.brand}"
 
 class Order(models.Model):
-    # Link to a user, but allow it to be empty (null=True) for Guest Checkout
-    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True)
+    # Link to a user, but allow it to be empty (null=True) for Guest Checkout & fiscal retention after account deletion
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
 
     full_name = models.CharField(max_length=250)
     email = models.EmailField(max_length=250)
     shipping_address = models.TextField(max_length=15000)
 
     # Financials
+    shipping_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     amount_paid = models.DecimalField(max_digits=10, decimal_places=2)
     date_ordered = models.DateTimeField(auto_now_add=True)
+    gateway_order_id = models.CharField(
+        max_length=255, blank=True, null=True, db_index=True,
+        verbose_name="ID Comandă BT iPay"
+    )
+    payment_status = models.CharField(max_length=50, default='PENDING', verbose_name="Status Plată")
+
+    # GDPR Art. 9 (Case B) consent & retention tracking
+    rx_consent_given = models.BooleanField(default=False, verbose_name="Consimțământ explicit Art. 9 GDPR")
+    rx_consent_timestamp = models.DateTimeField(blank=True, null=True)
+    rx_anonymized = models.BooleanField(default=False)
 
     # Logistics
     shipped = models.BooleanField(default=False)
@@ -227,20 +301,36 @@ class Order(models.Model):
 
 # 2. The Items (What they bought)
 class OrderItem(models.Model):
+    RX_FIELDS = ('od_sph', 'od_cyl', 'od_axis', 'os_sph', 'os_cyl', 'os_axis', 'pd')
+
     product = models.ForeignKey(Product, on_delete=models.CASCADE)
     order = models.ForeignKey(Order, on_delete=models.CASCADE)
-    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
     quantity = models.PositiveIntegerField(default=1)
     price = models.DecimalField(max_digits=10, decimal_places=2)
 
-    # 👇 ADD THESE PRESCRIPTION FIELDS 👇
-    od_sph = models.CharField(max_length=10, blank=True, null=True)
-    od_cyl = models.CharField(max_length=10, blank=True, null=True)
-    od_axis = models.CharField(max_length=10, blank=True, null=True)
-    os_sph = models.CharField(max_length=10, blank=True, null=True)
-    os_cyl = models.CharField(max_length=10, blank=True, null=True)
-    os_axis = models.CharField(max_length=10, blank=True, null=True)
-    pd = models.CharField(max_length=10, blank=True, null=True)
+    # Encrypted at rest via store.crypto when set through set_rx_data()
+    od_sph = models.CharField(max_length=255, blank=True, null=True)
+    od_cyl = models.CharField(max_length=255, blank=True, null=True)
+    od_axis = models.CharField(max_length=255, blank=True, null=True)
+    os_sph = models.CharField(max_length=255, blank=True, null=True)
+    os_cyl = models.CharField(max_length=255, blank=True, null=True)
+    os_axis = models.CharField(max_length=255, blank=True, null=True)
+    pd = models.CharField(max_length=255, blank=True, null=True)
+
+    def set_rx_data(self, rx_dict):
+        if not rx_dict:
+            return
+        for field in self.RX_FIELDS:
+            val = rx_dict.get(field)
+            setattr(self, field, encrypt_rx_value(val) if val else None)
+
+    def get_rx_dict(self):
+        return {field: decrypt_rx_value(getattr(self, field)) for field in self.RX_FIELDS}
+
+    @property
+    def has_rx(self):
+        return bool(self.pd)
 
     def save(self, *args, **kwargs):
         is_new = self.pk is None
@@ -314,3 +404,77 @@ class ReturnRequest(models.Model):
 
     def __str__(self):
         return f"Retur #{self.id} - Comanda {self.order_number} ({self.full_name})"
+
+
+class CookieConsentLog(models.Model):
+    """Logs anonymized visitor cookie preferences (Legea 506/2004 & GDPR)."""
+
+    consent_id = models.CharField(max_length=64, db_index=True)
+    banner_version = models.CharField(max_length=32, default='v1.0')
+    necessary = models.BooleanField(default=True)
+    preferences = models.BooleanField(default=False)
+    statistics = models.BooleanField(default=False)
+    marketing = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Jurnal Consimțământ Cookies"
+        verbose_name_plural = "Jurnal Consimțământ Cookies"
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.consent_id[:8]} ({self.banner_version}) @ {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class ContactMessage(models.Model):
+    """Minimal contact inquiries with retention support."""
+
+    name = models.CharField(max_length=150)
+    email = models.EmailField(max_length=250)
+    message = models.TextField(max_length=3000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Mesaj Contact"
+        verbose_name_plural = "Mesaje Contact"
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Mesaj de la {self.name} ({self.created_at:%Y-%m-%d})"
+
+
+class DataAccessLog(models.Model):
+    """Audit log for accessing sensitive prescription data or GDPR DSAR actions."""
+
+    actor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    action = models.CharField(max_length=100)
+    target_model = models.CharField(max_length=100)
+    target_id = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Jurnal Acces Date Sensibile"
+        verbose_name_plural = "Jurnal Acces Date Sensibile"
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.action} {self.target_model}#{self.target_id} @ {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class Admin2FAProfile(models.Model):
+    """Stores encrypted TOTP secret for staff/superuser 2FA on Django Admin."""
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='admin_2fa')
+    encrypted_secret = models.CharField(max_length=255)
+    enabled = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def set_secret(self, raw_secret):
+        self.encrypted_secret = encrypt_rx_value(raw_secret)
+
+    def get_secret(self):
+        return decrypt_rx_value(self.encrypted_secret)
+
+    def __str__(self):
+        state = "activ" if self.enabled else "în așteptare"
+        return f"2FA {self.user.username} ({state})"

@@ -1,28 +1,135 @@
-from django.contrib.auth import authenticate, login, logout
-from django.contrib import messages
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.forms import UserCreationForm
-from django.utils import timezone
 import datetime
+import json
 
-from cart.cart import Cart
-from .models import Product, Order, OrderItem, Review, ReturnRequest
-from .forms import ReviewForm, CustomRegisterForm, ReturnRequestForm
-from django.core.mail import send_mail
-from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
+from django.conf import settings
+from django.core.cache import cache
+from django.core.mail import send_mail
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+
+from cart.cart import Cart
+from .forms import ContactForm, CustomRegisterForm, ProfileUpdateForm, ReturnRequestForm, ReviewForm
+from .models import Admin2FAProfile, CookieConsentLog, DataAccessLog, Order, OrderItem, Product, ReturnRequest, Review
+from .totp import generate_totp_secret, get_provisioning_uri, verify_totp
+
 # --- 1. PAGES ---
 
 def home(request):
     return render(request, 'landing.html', {})
 
+
 def about(request):
     return render(request, "about.html", {})
 
+
 def contact(request):
-    return render(request, "contact.html", {})
+    if request.method == 'POST':
+        client_ip = request.META.get('REMOTE_ADDR', 'unknown')
+        rate_key = f"contact_rl:{client_ip}"
+        attempts = cache.get(rate_key, 0)
+        if attempts >= 5:
+            messages.error(request, "Prea multe mesaje trimise. Te rugăm să încerci mai târziu.")
+            return redirect('contact')
+
+        form = ContactForm(request.POST)
+        if form.is_valid():
+            msg_obj = form.save()
+            cache.set(rate_key, attempts + 1, timeout=900)
+            try:
+                admin_email = getattr(settings, 'ADMIN_NOTIFICATION_EMAIL', None) or 'contact@myimagister.ro'
+                from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', None) or admin_email
+                send_mail(
+                    subject=f"Mesaj Contact Nou — {msg_obj.name}",
+                    message=f"Nume: {msg_obj.name}\nEmail: {msg_obj.email}\n\nMesaj:\n{msg_obj.message}",
+                    from_email=from_email,
+                    recipient_list=[admin_email],
+                    fail_silently=True,
+                )
+            except Exception:
+                pass
+            messages.success(request, "Mesajul tău a fost trimis! Îți vom răspunde în cel mai scurt timp.")
+            return redirect('contact')
+        messages.error(request, "Te rugăm să verifici câmpurile formularului de contact.")
+    else:
+        form = ContactForm()
+    return render(request, "contact.html", {"form": form})
+
+
+def terms_conditions(request):
+    return render(request, "legal/termeni_si_conditii.html", {})
+
+
+def privacy_policy(request):
+    return render(request, "legal/politica_confidentialitate.html", {})
+
+
+def cookie_policy(request):
+    return render(request, "legal/politica_cookies.html", {})
+
+
+def accessibility_statement(request):
+    return render(request, "legal/accesibilitate.html", {})
+
+
+def faq(request):
+    return render(request, "legal/faq.html", {})
+
+
+def download_withdrawal_form(request):
+    company = getattr(settings, 'COMPANY_INFO', {})
+    content = (
+        "MODEL DE FORMULAR DE RETRAGERE (Anexa la O.U.G. nr. 34/2014)\n"
+        "=============================================================\n\n"
+        "(Prezentul formular se trimite înapoi completat doar dacă doriți să vă retrageți din contract)\n\n"
+        f"Către: {company.get('legal_name', 'SC Ochi Căprui SRL')}, "
+        f"CUI {company.get('cui', 'RO39622173')}, Reg. Com. {company.get('reg_com', 'J2018000665305')}\n"
+        f"Punct de lucru / retur: {company.get('showroom_address', '')}\n"
+        f"E-mail: {company.get('email', 'contact@myimagister.ro')}\n\n"
+        "Vă informez prin prezenta cu privire la retragerea mea din contractul referitor la vânzarea următoarelor produse:\n"
+        "- Denumire produs / cod model: ....................................................\n"
+        "- Număr comandă: ..................................................................\n"
+        "- Comandate la data de .......................... / primite la data de ..........................\n\n"
+        "Numele consumatorului: ............................................................\n"
+        "Adresa consumatorului: ............................................................\n"
+        "IBAN pentru rambursare (dacă este cazul): .........................................\n\n"
+        "Semnătura consumatorului (doar în cazul în care acest formular este notificat pe hârtie):\n\n"
+        "Data: ..........................\n"
+    )
+    response = HttpResponse(content, content_type="text/plain; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="formular_retragere_oug34_2014.txt"'
+    return response
+
+
+@csrf_exempt
+@require_POST
+def cookie_consent_log(request):
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({'error': 'Payload JSON invalid.'}, status=400)
+
+    consent_id = str(data.get('consent_id', '')).strip()[:64]
+    banner_version = str(data.get('banner_version', 'v1.0')).strip()[:32]
+    if not consent_id:
+        return JsonResponse({'error': 'consent_id lipsă.'}, status=400)
+
+    CookieConsentLog.objects.create(
+        consent_id=consent_id,
+        banner_version=banner_version or 'v1.0',
+        necessary=True,
+        preferences=bool(data.get('preferences', False)),
+        statistics=bool(data.get('statistics', False)),
+        marketing=bool(data.get('marketing', False)),
+    )
+    return JsonResponse({'status': 'logged'})
 
 
 def _get_initial_return_data(request):
@@ -48,7 +155,7 @@ def _process_return_submission(request, form):
 
     # Attempt to send email notification to store admin
     try:
-        admin_email = getattr(settings, 'ADMIN_NOTIFICATION_EMAIL', None) or 'clinica.imagister@gmail.com'
+        admin_email = getattr(settings, 'ADMIN_NOTIFICATION_EMAIL', None) or 'contact@myimagister.ro'
         from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', None) or admin_email
         subject = f"Solicitare Retur Nouă - Comanda {return_req.order_number}"
         body = (
@@ -337,90 +444,228 @@ def try_on(request, pk):
 
 # --- 4. USERS & AUTH ---
 
+def _login_rate_limit_key(request, username):
+    ip = request.META.get('REMOTE_ADDR', 'unknown')
+    return f"login_fail:{ip}:{(username or '').lower()}"
+
+
 def login_user(request):
     if request.method == 'POST':
-        username = request.POST['username']
-        password = request.POST['password']
-        user = authenticate(request, username=username, password=password)
+        username = (request.POST.get('username') or '').strip()
+        password = request.POST.get('password') or ''
+        rl_key = _login_rate_limit_key(request, username)
+        failures = cache.get(rl_key, 0)
+        if failures >= 5:
+            messages.error(request, "Prea multe încercări eșuate. Contul este temporar blocat timp de 15 minute.")
+            return redirect('login')
 
+        user = authenticate(request, username=username, password=password)
         if user is not None:
+            cache.delete(rl_key)
             login(request, user)
-            messages.success(request, "You have been logged in!")
+            messages.success(request, "Te-ai autentificat cu succes!")
             return redirect('home')
         else:
-            messages.error(request, "There was an error logging in. Please try again.")
+            cache.set(rl_key, failures + 1, timeout=900)
+            messages.error(request, "Date de autentificare incorecte. Te rugăm să încerci din nou.")
             return redirect('login')
     else:
         return render(request, 'login.html', {})
 
+
+@require_POST
 def logout_user(request):
     logout(request)
-    messages.success(request, "You have been logged out.")
+    messages.success(request, "Ai fost deconectat.")
     return redirect('home')
+
 
 def register_user(request):
     if request.method == "POST":
-        form = CustomRegisterForm(request.POST) # 👈 Changed here
+        form = CustomRegisterForm(request.POST)
         if form.is_valid():
             form.save()
-            messages.success(request, "Registration successful! You can now log in.")
+            messages.success(request, "Cont creat cu succes! Te poți autentifica acum.")
             return redirect('login')
         else:
-            messages.error(request, "Registration failed. Please try again.")
+            messages.error(request, "Înregistrarea a eșuat. Verifică erorile de mai jos.")
             return render(request, 'register.html', {'form': form})
     else:
-        form = CustomRegisterForm() # 👈 Changed here
+        form = CustomRegisterForm()
         return render(request, 'register.html', {'form': form})
 
 
 @login_required(login_url='login')
 def user_profile(request):
-    # Grab the user's past orders
-    orders = Order.objects.filter(user=request.user).order_by('-date_ordered')
+    orders = Order.objects.filter(user=request.user).order_by('-date_ordered').prefetch_related('orderitem_set__product')
+    for order in orders:
+        for item in order.orderitem_set.all():
+            item.decrypted_rx = item.get_rx_dict() if item.has_rx else None
+    edit_form = ProfileUpdateForm(instance=request.user)
+    return render(request, 'profile.html', {"orders": orders, "edit_form": edit_form})
 
-    # Send them to the luxurious profile.html template
-    return render(request, 'profile.html', {"orders": orders})
 
-
-def filter_by_category2(request, cat_code):
-    products = Product.objects.filter(category=cat_code)
-
-    sex_query = request.GET.get('sex')
-    brand_query = request.GET.get('brand')
-    # 👇 Grab the new parameters
-    color_query = request.GET.get('color')
-    size_query = request.GET.get('size')
-
-    if sex_query and sex_query != 'All':
-        products = products.filter(sex__iexact=sex_query)
-
-    if brand_query and brand_query != 'All':
-        products = products.filter(brand__icontains=brand_query)
-
-    # 👇 Filter by Color if requested
-    if color_query:
-        products = products.filter(color__icontains=color_query)
-
-    # 👇 Filter by Size if requested
-    if size_query:
-        products = products.filter(size__iexact=size_query)
-
-    if cat_code == 'SUN':
-        page_title = "Ochelari de soare"
+@login_required(login_url='login')
+@require_POST
+def profile_edit(request):
+    form = ProfileUpdateForm(request.POST, instance=request.user)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Datele profilului au fost actualizate.")
     else:
-        page_title = "Ochelari de vedere"
-
-    products = deduplicate_products_by_model(products)
-    products = paginate_products(products, request, 20)
-
-    return render(request, 'home.html', {
-        'products': products,
-        'title': page_title,
-        'is_filtered': True,
-    })
+        for errs in form.errors.values():
+            for err in errs:
+                messages.error(request, err)
+    return redirect('profile')
 
 
-# --- 5. FAVOURITES / WISHLIST ---
+@login_required(login_url='login')
+def profile_export(request):
+    user = request.user
+    orders_data = []
+    for order in Order.objects.filter(user=user).order_by('-date_ordered'):
+        items_data = []
+        for item in order.orderitem_set.select_related('product').all():
+            entry = {
+                'product': f"{item.product.brand} ({item.product.color})",
+                'quantity': item.quantity,
+                'price': str(item.price),
+            }
+            if item.has_rx:
+                entry['prescription'] = item.get_rx_dict()
+            items_data.append(entry)
+        orders_data.append({
+            'order_id': order.id,
+            'date_ordered': order.date_ordered.isoformat(),
+            'amount_paid': str(order.amount_paid),
+            'shipping_cost': str(order.shipping_cost),
+            'shipping_address': order.shipping_address,
+            'paid': order.paid,
+            'items': items_data,
+        })
+
+    returns_data = [
+        {
+            'order_number': r.order_number,
+            'products': r.products,
+            'status': r.status,
+            'created_at': r.created_at.isoformat(),
+        }
+        for r in ReturnRequest.objects.filter(user=user)
+    ]
+
+    payload = {
+        'exported_at': timezone.now().isoformat(),
+        'user': {
+            'username': user.username,
+            'first_name': user.first_name,
+            'last_name': user.last_name,
+            'email': user.email,
+            'date_joined': user.date_joined.isoformat(),
+        },
+        'orders': orders_data,
+        'return_requests': returns_data,
+    }
+    DataAccessLog.objects.create(
+        actor=user,
+        action='GDPR_EXPORT',
+        target_model='User',
+        target_id=str(user.id),
+    )
+    response = HttpResponse(
+        json.dumps(payload, indent=2, ensure_ascii=False),
+        content_type='application/json; charset=utf-8',
+    )
+    response['Content-Disposition'] = f'attachment; filename="date_personale_imagister_{user.id}.json"'
+    return response
+
+
+@login_required(login_url='login')
+@require_POST
+def profile_delete(request):
+    password = request.POST.get('confirm_password') or ''
+    if not request.user.check_password(password):
+        messages.error(request, "Parola introdusă pentru confirmarea ștergerii contului este incorectă.")
+        return redirect('profile')
+
+    user = request.user
+    user_id = user.id
+    # Preserve fiscal Order records (Legea contabilității 82/1991), disassociating user FK
+    Order.objects.filter(user=user).update(user=None)
+    OrderItem.objects.filter(user=user).update(user=None)
+    ReturnRequest.objects.filter(user=user).update(user=None)
+    DataAccessLog.objects.create(
+        actor=None,
+        action='GDPR_ACCOUNT_DELETED',
+        target_model='User',
+        target_id=str(user_id),
+    )
+    logout(request)
+    user.delete()
+    messages.success(request, "Contul și datele de profil au fost șterse. Documentele fiscale obligatorii rămân arhivate conform legii.")
+    return redirect('home')
+
+
+# --- 5. ADMIN 2FA (TOTP) ---
+
+@login_required(login_url='admin:login')
+def admin_2fa_setup(request):
+    if not request.user.is_staff:
+        return redirect('home')
+
+    profile, created = Admin2FAProfile.objects.get_or_create(
+        user=request.user,
+        defaults={'encrypted_secret': ''},
+    )
+    if created or not profile.encrypted_secret:
+        profile.set_secret(generate_totp_secret())
+        profile.enabled = False
+        profile.save()
+
+    secret = profile.get_secret()
+    uri = get_provisioning_uri(secret, request.user.username)
+
+    if request.method == 'POST':
+        code = (request.POST.get('code') or '').strip()
+        if verify_totp(secret, code):
+            profile.enabled = True
+            profile.save(update_fields=['enabled'])
+            request.session['admin_2fa_verified'] = True
+            messages.success(request, "Autentificarea 2FA pentru Admin a fost activată.")
+            return redirect('/admin/')
+        messages.error(request, "Cod TOTP invalid. Verifică ora dispozitivului și încearcă din nou.")
+
+    return render(request, 'admin_2fa/setup.html', {'secret': secret, 'otpauth_uri': uri})
+
+
+@login_required(login_url='admin:login')
+def admin_2fa_verify(request):
+    if not request.user.is_staff:
+        return redirect('home')
+
+    profile = Admin2FAProfile.objects.filter(user=request.user, enabled=True).first()
+    if not profile:
+        return redirect('admin_2fa_setup')
+
+    if request.method == 'POST':
+        rl_key = f"admin_2fa_fail:{request.user.id}"
+        failures = cache.get(rl_key, 0)
+        if failures >= 5:
+            messages.error(request, "Prea multe coduri greșite. Încearcă din nou peste 15 minute.")
+            return render(request, 'admin_2fa/verify.html', {})
+
+        code = (request.POST.get('code') or '').strip()
+        if verify_totp(profile.get_secret(), code):
+            cache.delete(rl_key)
+            request.session['admin_2fa_verified'] = True
+            return redirect('/admin/')
+        cache.set(rl_key, failures + 1, timeout=900)
+        messages.error(request, "Cod 2FA invalid.")
+
+    return render(request, 'admin_2fa/verify.html', {})
+
+
+# --- 6. FAVOURITES / WISHLIST ---
 
 def favourites_view(request):
     from django.http import JsonResponse  # noqa: F401
@@ -440,8 +685,8 @@ def favourites_view(request):
     })
 
 
+@require_POST
 def toggle_favourite(request, pk):
-    from django.http import JsonResponse
     product = get_object_or_404(Product, pk=pk)
     fav_raw = request.session.get('favourites', [])
     fav_ids = []

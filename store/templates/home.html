@@ -13,7 +13,7 @@
         font-size: 0.75rem;
         letter-spacing: 2px;
         font-weight: 600;
-        color: #999;
+        color: #555;
         margin-bottom: 1.5rem;
         margin-top: 3.5rem;
 
@@ -135,19 +135,19 @@
                     <div class="mb-5">
                         <label class="small text-uppercase fw-bold mb-3 d-block" style="letter-spacing: 1px;">Gen</label>
                         <div class="filter-options">
-                            <span class="filter-option {% if sex_query == 'All' or not sex_query %}active{% endif %}" onclick="setFilter('sex', 'All')">Toate</span>
-                            <span class="filter-option {% if sex_query == 'Men' %}active{% endif %}" onclick="setFilter('sex', 'Men')">Bărbați</span>
-                            <span class="filter-option {% if sex_query == 'Women' %}active{% endif %}" onclick="setFilter('sex', 'Women')">Femei</span>
-                            <span class="filter-option {% if sex_query == 'Unisex' %}active{% endif %}" onclick="setFilter('sex', 'Unisex')">Unisex</span>
+                            <button type="button" class="filter-option w-100 text-start bg-transparent border-top-0 border-start-0 border-end-0 {% if sex_query == 'All' or not sex_query %}active{% endif %}" aria-pressed="{% if sex_query == 'All' or not sex_query %}true{% else %}false{% endif %}" onclick="setFilter('sex', 'All', this)">Toate</button>
+                            <button type="button" class="filter-option w-100 text-start bg-transparent border-top-0 border-start-0 border-end-0 {% if sex_query == 'Men' %}active{% endif %}" aria-pressed="{% if sex_query == 'Men' %}true{% else %}false{% endif %}" onclick="setFilter('sex', 'Men', this)">Bărbați</button>
+                            <button type="button" class="filter-option w-100 text-start bg-transparent border-top-0 border-start-0 border-end-0 {% if sex_query == 'Women' %}active{% endif %}" aria-pressed="{% if sex_query == 'Women' %}true{% else %}false{% endif %}" onclick="setFilter('sex', 'Women', this)">Femei</button>
+                            <button type="button" class="filter-option w-100 text-start bg-transparent border-top-0 border-start-0 border-end-0 {% if sex_query == 'Unisex' %}active{% endif %}" aria-pressed="{% if sex_query == 'Unisex' %}true{% else %}false{% endif %}" onclick="setFilter('sex', 'Unisex', this)">Unisex</button>
                         </div>
                     </div>
 
                     <div class="mb-5">
                         <label class="small text-uppercase fw-bold mb-3 d-block" style="letter-spacing: 1px;">Marca</label>
                         <div class="filter-options">
-                            <span class="filter-option {% if brand_query == 'All' or not brand_query %}active{% endif %}" onclick="setFilter('brand', 'All')">Toate Mărcile</span>
+                            <button type="button" class="filter-option w-100 text-start bg-transparent border-top-0 border-start-0 border-end-0 {% if brand_query == 'All' or not brand_query %}active{% endif %}" aria-pressed="{% if brand_query == 'All' or not brand_query %}true{% else %}false{% endif %}" onclick="setFilter('brand', 'All', this)">Toate Mărcile</button>
                             {% for b in sidebar_brands|default:nav_all_brands %}
-                            <span class="filter-option {% if brand_query == b %}active{% endif %}" onclick="setFilter('brand', '{{ b|escapejs }}')">{{ b }}</span>
+                            <button type="button" class="filter-option w-100 text-start bg-transparent border-top-0 border-start-0 border-end-0 {% if brand_query == b %}active{% endif %}" aria-pressed="{% if brand_query == b %}true{% else %}false{% endif %}" onclick="setFilter('brand', '{{ b|escapejs }}', this)">{{ b }}</button>
                             {% endfor %}
                         </div>
                     </div>
@@ -204,7 +204,15 @@
                                         {% endif %}
                                         {% endwith %}
 
-                                        <p class="fw-bold mb-0">{{ product.price }} RON</p>
+                                        <p class="fw-bold mb-0">
+                                            {{ product.price }} RON
+                                            {% if product.has_active_discount %}
+                                                <span class="text-muted text-decoration-line-through fw-normal small ms-1">{{ product.omnibus_reference_price }} RON</span>
+                                            {% endif %}
+                                            <span class="text-muted fw-normal" style="font-size: 0.7rem;">
+                                                {% if product.category == 'SUN' %}(TVA inclus){% else %}(preț final, scutit TVA){% endif %}
+                                            </span>
+                                        </p>
                                     </div>
                                 </a>
                             </div>
@@ -279,7 +287,7 @@
 </div>
 
 <script>
-    function setFilter(name, value) {
+    function setFilter(name, value, btnEl) {
         // Update hidden inputs
         document.getElementById('id_' + name).value = value;
         
@@ -289,10 +297,17 @@
             pageInput.value = 1;
         }
 
-        // Update active class in UI
-        const options = event.target.closest('.filter-options').querySelectorAll('.filter-option');
-        options.forEach(opt => opt.classList.remove('active'));
-        event.target.classList.add('active');
+        // Update active class & aria-pressed in UI
+        const target = btnEl || (window.event && window.event.target);
+        if (target) {
+            const options = target.closest('.filter-options').querySelectorAll('.filter-option');
+            options.forEach(opt => {
+                opt.classList.remove('active');
+                opt.setAttribute('aria-pressed', 'false');
+            });
+            target.classList.add('active');
+            target.setAttribute('aria-pressed', 'true');
+        }
 
         fetchProducts();
     }

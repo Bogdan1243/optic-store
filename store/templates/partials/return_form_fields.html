@@ -12,7 +12,7 @@
     <div class="row g-4">
         <!-- Număr Comandă -->
         <div class="col-md-6">
-            <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
+            <label for="{{ form.order_number.id_for_label }}" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
                 Numărul Comenzii <span class="text-danger">*</span>
             </label>
             {{ form.order_number }}
@@ -23,7 +23,7 @@
 
         <!-- Nume Complet -->
         <div class="col-md-6">
-            <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
+            <label for="{{ form.full_name.id_for_label }}" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
                 Nume și Prenume <span class="text-danger">*</span>
             </label>
             {{ form.full_name }}
@@ -34,7 +34,7 @@
 
         <!-- Email -->
         <div class="col-md-6">
-            <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
+            <label for="{{ form.email.id_for_label }}" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
                 Adresă de E-mail <span class="text-danger">*</span>
             </label>
             {{ form.email }}
@@ -45,7 +45,7 @@
 
         <!-- Telefon -->
         <div class="col-md-6">
-            <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
+            <label for="{{ form.phone.id_for_label }}" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
                 Număr de Telefon <span class="text-danger">*</span>
             </label>
             {{ form.phone }}
@@ -56,7 +56,7 @@
 
         <!-- Produse de returnat -->
         <div class="col-12">
-            <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
+            <label for="{{ form.products.id_for_label }}" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
                 Produsele pe care doriți să le returnați <span class="text-danger">*</span>
             </label>
             {{ form.products }}
@@ -70,7 +70,7 @@
 
         <!-- Motivul Returului -->
         <div class="col-md-6">
-            <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
+            <label for="{{ form.return_reason.id_for_label }}" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
                 Motivul Returului
             </label>
             {{ form.return_reason }}
@@ -84,7 +84,7 @@
 
         <!-- Metoda de rambursare -->
         <div class="col-md-6">
-            <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
+            <label for="{{ form.refund_method.id_for_label }}" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
                 Metoda de Rambursare <span class="text-danger">*</span>
             </label>
             {{ form.refund_method }}
@@ -95,7 +95,7 @@
 
         <!-- Cont IBAN & Titular (pentru transfer bancar) -->
         <div class="col-md-7" id="ibanFieldWrapper">
-            <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
+            <label for="{{ form.iban.id_for_label }}" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
                 Cont IBAN <span id="ibanRequiredStar" class="text-danger" style="display: none;">*</span>
             </label>
             {{ form.iban }}
@@ -108,7 +108,7 @@
         </div>
 
         <div class="col-md-5" id="accountHolderWrapper">
-            <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
+            <label for="{{ form.account_holder.id_for_label }}" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
                 Titular Cont Bancar
             </label>
             {{ form.account_holder }}
@@ -119,7 +119,7 @@
 
         <!-- Observații suplimentare -->
         <div class="col-12">
-            <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
+            <label for="{{ form.observations.id_for_label }}" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">
                 Observații Suplimentare (Opțional)
             </label>
             {{ form.observations }}

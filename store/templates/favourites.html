@@ -84,7 +84,15 @@
                             {% endif %}
                             {% endwith %}
 
-                            <p class="fw-bold mb-0">{{ product.price }} RON</p>
+                            <p class="fw-bold mb-0">
+                                {{ product.price }} RON
+                                {% if product.has_active_discount %}
+                                    <span class="text-muted text-decoration-line-through fw-normal small ms-1">{{ product.omnibus_reference_price }} RON</span>
+                                {% endif %}
+                                <span class="text-muted fw-normal" style="font-size: 0.7rem;">
+                                    {% if product.category == 'SUN' %}(TVA inclus){% else %}(preț final, scutit TVA){% endif %}
+                                </span>
+                            </p>
                         </div>
                     </a>
                 </div>

@@ -1,3 +1,4 @@
+from decimal import Decimal, InvalidOperation
 import os
 import io
 import zipfile
@@ -90,6 +91,17 @@ HEADER_MAPPING = {
     'age_group': 'age_group',
     'grup_varsta': 'age_group',
     'grup_vârstă': 'age_group',
+    'previous_price': 'previous_price',
+    'pret_anterior': 'previous_price',
+    'preț_anterior': 'previous_price',
+    'lowest_price_30d': 'lowest_price_30d',
+    'ce_marked': 'ce_marked',
+    'marcaj_ce': 'ce_marked',
+    'filter_category': 'filter_category',
+    'categorie_filtru': 'filter_category',
+    'manufacturer_info': 'manufacturer_info',
+    'producator': 'manufacturer_info',
+    'producător': 'manufacturer_info',
 }
 
 
@@ -107,8 +119,9 @@ def generate_sample_xlsx():
     ws.title = "Product Import Template"
 
     headers = [
-        'brand', 'model_code', 'color', 'color_hex', 'size', 'price', 'stock',
-        'category', 'sex', 'description', 'image', 'ar_image', 'gallery_images',
+        'brand', 'model_code', 'color', 'color_hex', 'size', 'price', 'previous_price', 'stock',
+        'category', 'sex', 'description', 'ce_marked', 'filter_category', 'manufacturer_info',
+        'image', 'ar_image', 'gallery_images',
         'frame_shape', 'frame_material', 'frame_finish', 'rim_type',
         'bridge_length', 'temple_length', 'hinge_to_hinge', 'lens_color',
         'lens_width', 'lens_height', 'lens_base', 'face_shape',
@@ -119,8 +132,9 @@ def generate_sample_xlsx():
 
     # Example Row 1
     ws.append([
-        'Ray-Ban', 'RB2140', 'Black', '#000000', '50-22', 150.00, 1,
+        'Ray-Ban', 'RB2140', 'Black', '#000000', '50-22', 150.00, '', 1,
         'SUN', 'Unisex', 'Classic Wayfarer sunglasses with green lenses.',
+        True, '3', 'Luxottica Group S.p.A., Piazzale Cadorna 3, Milano',
         'rb2140_black.jpg', 'rb2140_black_ar.png', 'rb2140_side.jpg, rb2140_angle.jpg',
         'Square', 'Acetate', 'Polished', 'Full Rim',
         '22', '150', '135', 'Green G-15',
@@ -130,8 +144,9 @@ def generate_sample_xlsx():
 
     # Example Row 2
     ws.append([
-        'Oakley', 'OO9014', 'Matte Black', '#111111', '60-18', 180.00, 1,
+        'Oakley', 'OO9014', 'Matte Black', '#111111', '60-18', 180.00, '', 1,
         'OPT', 'Men', 'Durable optical frames designed for sport performance.',
+        True, '', 'Luxottica Group S.p.A., Piazzale Cadorna 3, Milano',
         'oo9014_front.jpg', '', 'oo9014_side.jpg',
         'Rectangular', 'O Matter', 'Matte', 'Full Rim',
         '18', '138', '140', 'Clear',
@@ -161,8 +176,10 @@ def export_products_to_xlsx(queryset=None):
     ws.title = "Products Export"
 
     headers = [
-        'id', 'brand', 'model_code', 'color', 'color_hex', 'size', 'price', 'stock',
-        'category', 'sex', 'description', 'image', 'ar_image', 'gallery_images',
+        'id', 'brand', 'model_code', 'color', 'color_hex', 'size',
+        'price', 'previous_price', 'lowest_price_30d', 'stock',
+        'category', 'sex', 'description', 'ce_marked', 'filter_category', 'manufacturer_info',
+        'image', 'ar_image', 'gallery_images',
         'frame_shape', 'frame_material', 'frame_finish', 'rim_type',
         'bridge_length', 'temple_length', 'hinge_to_hinge', 'lens_color',
         'lens_width', 'lens_height', 'lens_base', 'face_shape',
@@ -189,10 +206,15 @@ def export_products_to_xlsx(queryset=None):
             product.color_hex or '',
             product.size or '',
             float(product.price) if product.price is not None else 0.0,
+            float(product.previous_price) if product.previous_price is not None else '',
+            float(product.lowest_price_30d) if product.lowest_price_30d is not None else '',
             product.stock if product.stock is not None else 1,
             product.category or 'SUN',
             product.sex or 'Unisex',
             product.description or '',
+            bool(product.ce_marked),
+            product.filter_category or '',
+            product.manufacturer_info or '',
             image_name,
             ar_image_name,
             gallery_names,
@@ -394,8 +416,8 @@ def import_products_from_excel(excel_file_or_path, zip_file_or_path=None, image_
             continue
 
         try:
-            price = float(price_raw)
-        except ValueError:
+            price = Decimal(str(price_raw))
+        except (InvalidOperation, ValueError):
             results['warnings'].append(f"Row {row_idx}: Invalid price value '{price_raw}'. Skipped row.")
             continue
 
@@ -411,6 +433,22 @@ def import_products_from_excel(excel_file_or_path, zip_file_or_path=None, image_
 
         prog_raw = get_val('progressive_friendly', 'false').lower()
         progressive_friendly = prog_raw in ['true', '1', 'yes', 'da', 't']
+
+        ce_raw = get_val('ce_marked')
+        ce_marked = ce_raw.lower() in ['true', '1', 'yes', 'da', 't'] if ce_raw is not None else True
+
+        prev_price_raw = get_val('previous_price')
+        previous_price = None
+        if prev_price_raw:
+            try:
+                previous_price = Decimal(str(prev_price_raw))
+            except (InvalidOperation, ValueError):
+                results['warnings'].append(f"Row {row_idx}: Invalid previous_price '{prev_price_raw}'.")
+
+        filter_cat = get_val('filter_category')
+        if filter_cat and filter_cat not in ('0', '1', '2', '3', '4'):
+            results['warnings'].append(f"Row {row_idx}: Invalid filter_category '{filter_cat}' (must be 0-4).")
+            filter_cat = None
 
         stock_raw = get_val('stock')
         stock_val = None
@@ -482,6 +520,10 @@ def import_products_from_excel(excel_file_or_path, zip_file_or_path=None, image_
             'lens_base': get_val('lens_base'),
             'face_shape': get_val('face_shape'),
             'age_group': get_val('age_group'),
+            'ce_marked': ce_marked,
+            'filter_category': filter_cat,
+            'manufacturer_info': get_val('manufacturer_info'),
+            'previous_price': previous_price,
         }
 
         for attr, val in optional_fields.items():

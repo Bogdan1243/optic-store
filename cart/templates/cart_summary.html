@@ -19,15 +19,19 @@
         border: 1px solid #eee;
         background-color: #fff;
     }
-    .remove-item-link {
-        color: #999;
+    .remove-item-btn {
+        background: transparent;
+        border: none;
+        padding: 0;
+        color: #666;
         font-size: 0.75rem;
         text-transform: uppercase;
         letter-spacing: 1px;
-        text-decoration: none;
+        text-decoration: underline;
+        cursor: pointer;
         transition: color 0.2s ease;
     }
-    .remove-item-link:hover {
+    .remove-item-btn:hover {
         color: #000;
     }
 </style>
@@ -47,7 +51,7 @@
                 <div class="col-md-3 mb-3 mb-md-0">
                     <div class="cart-item-image-wrapper">
                         {% if product.get_image_url %}
-                            <img src="{{ product.get_image_url }}" class="img-fluid" alt="{{ product.brand }}">
+                            <img src="{{ product.get_image_url }}" class="img-fluid" alt="{{ product.brand }} {{ product.color }}">
                         {% else %}
                             <div class="text-muted small">Fără Imagine</div>
                         {% endif %}
@@ -64,7 +68,7 @@
                             {% endif %}
                         {% endfor %}
                     </p>
-                    <h6 class="mb-4">{{ product.price }} RON</h6>
+                    <h6 class="mb-2">{{ product.price }} RON <span class="text-muted small fw-normal">{% if product.category == 'SUN' %}(TVA inclus){% else %}(preț final, scutit TVA){% endif %}</span></h6>
 
                     {% for key, value in quantities.items %}
                         {% if key == product.id|slugify %}
@@ -76,6 +80,9 @@
                                         <div>OS: {{ value.prescription.os_sph|default:"0.00" }} / {{ value.prescription.os_cyl|default:"0.00" }} / {{ value.prescription.os_axis|default:"0" }}</div>
                                         <div class="mt-1">PD: {{ value.prescription.pd }}mm</div>
                                     </div>
+                                    <div class="text-danger small mt-1" style="font-size: 0.75rem;">
+                                        Notă: Lentilele cu dioptrii personalizate sunt exceptate de la retur (art. 16 lit. c OUG 34/2014).
+                                    </div>
                                 </div>
                             {% endif %}
                         {% endif %}
@@ -83,13 +90,10 @@
                 </div>
 
                 <div class="col-md-3 text-md-end">
-                    <div class="mb-3 d-none">
-                        <label class="small text-uppercase fw-bold d-block mb-2" style="letter-spacing: 1px; font-size: 0.65rem;">Cantitate</label>
-                        <select class="form-select form-select-sm rounded-0 border-0 bg-light shadow-none w-auto ms-md-auto update-qty-select" data-index="{{ product.id }}">
-                            <option value="1" selected>1</option>
-                        </select>
-                    </div>
-                    <a href="{% url 'cart_delete' product.id %}" class="remove-item-link">Șterge</a>
+                    <form method="POST" action="{% url 'cart_delete' product.id %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="remove-item-btn" aria-label="Șterge {{ product.brand }} din coș">Șterge</button>
+                    </form>
                 </div>
             </div>
             {% endfor %}
@@ -99,28 +103,32 @@
         <div class="col-lg-4">
             <div class="order-summary-card p-5 sticky-top" style="top: 120px;">
                 <h6 class="text-uppercase fw-bold mb-4" style="letter-spacing: 2px; font-size: 0.75rem;">Sumar Comandă</h6>
-                
+
                 <div class="d-flex justify-content-between mb-3">
                     <span class="text-muted small text-uppercase" style="letter-spacing: 1px;">Subtotal</span>
                     <span class="small fw-bold">{{ totals }} RON</span>
                 </div>
-                
+
                 <div class="d-flex justify-content-between mb-4">
                     <span class="text-muted small text-uppercase" style="letter-spacing: 1px;">Livrare</span>
-                    <span class="text-success small fw-bold">Gratuită</span>
+                    {% if shipping_cost > 0 %}
+                        <span class="small fw-bold">{{ shipping_cost }} RON</span>
+                    {% else %}
+                        <span class="text-success small fw-bold">Gratuită</span>
+                    {% endif %}
                 </div>
 
                 <div class="border-top pt-4 mt-4 d-flex justify-content-between align-items-end">
-                    <h5 class="text-uppercase small fw-bold mb-0" style="letter-spacing: 2px;">Total</h5>
-                    <h4 class="mb-0">{{ totals }} RON</h4>
+                    <h5 class="text-uppercase small fw-bold mb-0" style="letter-spacing: 2px;">Total (preț final)</h5>
+                    <h4 class="mb-0">{{ grand_total }} RON</h4>
                 </div>
 
-                <a href="{% url 'checkout' %}" class="btn btn-premium w-100 mt-5">Finalizează Comanda</a>
-                
+                <a href="{% url 'checkout' %}" class="btn btn-premium w-100 mt-5">Continuă la Finalizare</a>
+
                 <div class="text-center mt-4">
-                    <p class="text-muted small mb-0" style="font-size: 0.65rem; letter-spacing: 1px; text-transform: uppercase;">
-                        Plăți Sigure și Securizate <br>
-                        Retur Gratuit pentru Toate Ramele
+                    <p class="text-muted small mb-0" style="font-size: 0.7rem; line-height: 1.5;">
+                        Plăți securizate 3D Secure prin Banca Transilvania (BT iPay) • {{ shipping_summary }}<br>
+                        Drept de retragere 14 zile (cost retur suportat de client{% if prescription_enabled %}; excepție lentile pe rețetă{% endif %})
                     </p>
                 </div>
             </div>
@@ -135,27 +143,5 @@
     </div>
     {% endif %}
 </div>
-
-<script>
-$(document).on('change', '.update-qty-select', function(e){
-    e.preventDefault();
-    var productid = $(this).data('index');
-    var productqty = $(this).val();
-
-    $.ajax({
-        type: 'POST',
-        url: '{% url "cart_update" %}',
-        data: {
-            product_id: productid,
-            product_qty: productqty,
-            csrfmiddlewaretoken: '{{ csrf_token }}',
-            action: 'post'
-        },
-        success: function(json){
-            location.reload();
-        }
-    });
-});
-</script>
 
 {% endblock %}

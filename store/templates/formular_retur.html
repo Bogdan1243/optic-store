@@ -23,19 +23,21 @@
                     <hr class="my-3">
                     <p class="small mb-3" style="line-height: 1.7;">
                         <strong>📍 Adresa de expediere a returului:</strong><br>
-                        Imagister<br>
-                        Piața 25 Octombrie Nr.16<br>
-                        Satu Mare, România, 440026
+                        {{ company_info.legal_name|default:"SC Ochi Căprui SRL" }} (Imagister)<br>
+                        {{ company_info.showroom_address }}
                     </p>
                     <p class="small mb-3" style="line-height: 1.7;">
                         <strong>🚚 Expediere:</strong><br>
-                        Doar prin firmă de curierat rapid (fără Poșta Română și fără ramburs la destinație). Nu lipiți AWB-ul direct pe ambalajul original al produsului.
+                        Prin orice serviciu de curierat (fără ramburs la destinație). Vă rugăm să protejați ambalajul produsului într-o cutie de transport și să nu lipiți AWB-ul direct pe tocul original.
                     </p>
                     <p class="small mb-4" style="line-height: 1.7;">
                         <strong>📧 Contact suport:</strong><br>
-                        <a href="mailto:clinica.imagister@gmail.com" class="text-dark text-decoration-underline">clinica.imagister@gmail.com</a><br>
-                         +40 771 692 975
+                        <a href="mailto:{{ company_info.email }}" class="text-dark text-decoration-underline">{{ company_info.email }}</a><br>
+                        {{ company_info.phone }}
                     </p>
+                    <a href="{% url 'download_withdrawal_form' %}" class="btn btn-dark w-100 rounded-0 small text-uppercase py-2 mb-2" style="letter-spacing: 1px;">
+                        Descarcă Formular-tip OUG 34/2014
+                    </a>
                     <a href="{% url 'livrare_si_retur' %}" class="btn btn-outline-dark w-100 rounded-0 small text-uppercase py-2" style="letter-spacing: 1.5px;">
                         ← Citește Politica de Retur
                     </a>

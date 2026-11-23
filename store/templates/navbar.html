@@ -59,6 +59,8 @@
     background: transparent;
     border: none;
     padding: 0;
+    min-width: 44px;
+    min-height: 44px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -107,6 +109,8 @@
   }
   .nav-fav-link {
     color: #111;
+    min-width: 44px;
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -148,7 +152,7 @@
 <nav class="navbar navbar-expand-lg navbar-light bg-white py-4 border-bottom sticky-top">
   <div class="container-fluid px-4 px-xl-5 position-relative">
 
-    <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+    <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Deschide meniul de navigare">
       <span class="navbar-toggler-icon"></span>
     </button>
 
@@ -219,9 +223,9 @@
       </ul>
     </div>
 
-    <a class="navbar-brand mx-auto d-flex align-items-center justify-content-center gap-3 text-decoration-none" href="{% url 'home' %}" style="position: absolute; left: 50%; transform: translateX(-50%);">
-      <img src="{% static 'images/logo.svg' %}" alt="Imagister" style="height: 56px; width: auto; object-fit: contain; vertical-align: middle; transform: translateY(3px); ">
-      <span class="premium-heading fw-bold text-dark" style="font-size: 1.8rem; vertical-align: middle; line-height: 1;transform: translateY(-3px);">Imagister</span>
+    <a class="navbar-brand mx-auto d-flex align-items-center justify-content-center gap-2 gap-sm-3 text-decoration-none" href="{% url 'home' %}" style="position: absolute; left: 50%; transform: translateX(-50%);">
+      <img src="{% static 'images/logo.svg' %}" alt="" aria-hidden="true" style="height: 44px; width: auto; object-fit: contain; vertical-align: middle; transform: translateY(2px);">
+      <span class="premium-heading fw-bold text-dark" style="font-size: 1.5rem; vertical-align: middle; line-height: 1; transform: translateY(-2px);">Imagister</span>
     </a>
 
     <div class="d-flex align-items-center justify-content-end w-100 gap-4 text-uppercase small fw-bold" style="letter-spacing: 1.5px;">

@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Declarația de Accesibilitate — Imagister{% endblock %}
+{% block content %}
+<div class="container py-5 my-4" style="max-width: 920px;">
+    <div class="mb-4">
+        <span class="badge bg-warning text-dark rounded-0 mb-2">DRAFT — NECESITĂ VALIDARE JURIDICĂ</span>
+        <h1 class="premium-heading display-5 fw-bold">Declarația de Accesibilitate</h1>
+        <p class="text-muted small">Conform Legii nr. 232/2022 (European Accessibility Act) și standardului EN 301 549 / WCAG 2.1 AA</p>
+    </div>
+
+    <div class="bg-white border p-4 p-md-5" style="line-height: 1.75;">
+        <p>
+            <strong>{{ company_info.legal_name }}</strong> urmărește asigurarea accesibilității digitale a magazinului online <strong>imagistershop.ro</strong> pentru toate persoanele, inclusiv persoanele cu dizabilități, în conformitate cu standardul <strong>WCAG 2.1 nivel AA</strong>.
+        </p>
+        <p>
+            <strong>Aplicabilitate Legea nr. 232/2022:</strong> {{ company_info.microenterprise_exempt }} Implementăm și menținem cerințele tehnice de accesibilitate (navigare completă din tastatură, indicatori de focus vizibili, etichete asociate tuturor câmpurilor de formular, texte alternative pentru imagini, zoom până la 200% și contrast adecvat).
+        </p>
+        <p>
+            <strong>Stadiul conformității:</strong> Parțial conform cu WCAG 2.1 AA — în curs de auditare finală automată (Lighthouse / axe) pe domeniul de producție înainte de lansare.
+        </p>
+        <h2 class="h5 fw-bold mt-4">Mecanism de feedback și contact</h2>
+        <p>
+            Dacă întâmpinați bariere de accesibilitate sau aveți nevoie de asistență pentru plasarea unei comenzi, ne puteți contacta la <a href="mailto:{{ company_info.email }}">{{ company_info.email }}</a> sau la telefon {{ company_info.phone }}.
+        </p>
+    </div>
+</div>
+{% endblock %}

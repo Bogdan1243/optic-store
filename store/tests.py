@@ -218,7 +218,7 @@ class ReturnPageAndFormTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Termenul de retur')
         self.assertContains(response, 'Condiții de acceptare a returului')
-        self.assertContains(response, 'Excepții de la dreptul de retur')
+        self.assertContains(response, 'Produse eligibile pentru retur')
         self.assertContains(response, 'Formular de Retur')
 
     def test_formular_retur_page_renders(self):
@@ -285,12 +285,16 @@ class StockAndOrderTestCase(TestCase):
         self.assertTrue(self.product.in_stock)
 
     def test_order_paid_makes_product_unavailable(self):
+        from unittest.mock import patch
+        from django.core import mail
         from store.models import Order, OrderItem
+
         order = Order.objects.create(
             full_name='Client 1',
             email='client1@example.com',
             shipping_address='Str. Principala 1',
             amount_paid=850.00,
+            gateway_order_id='bt-ord-verified-123',
             paid=False,
         )
         OrderItem.objects.create(
@@ -300,17 +304,26 @@ class StockAndOrderTestCase(TestCase):
             price=self.product.price,
         )
 
-        # Before payment, stock is still 1
+        # Bare ?order_id=... bypass attempt MUST NOT mark order as paid
+        bypass_res = self.client.get(f'/cart/payment_success/?order_id={order.id}')
+        self.assertEqual(bypass_res.status_code, 302)
+        order.refresh_from_db()
+        self.assertFalse(order.paid)
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock, 1)
 
-        # Simulate payment_success
-        res = self.client.get(f'/cart/payment_success/?order_id={order.id}')
-        self.assertEqual(res.status_code, 302)
+        # Verified BT iPay order status marks order paid, decrements stock, and emails customer
+        with patch('cart.bt_ipay.get_order_status', return_value={'paid': True, 'order_status': 2}):
+            res = self.client.get('/cart/payment_success/?orderId=bt-ord-verified-123')
+            self.assertEqual(res.status_code, 302)
 
+        order.refresh_from_db()
+        self.assertTrue(order.paid)
+        self.assertEqual(order.payment_status, 'PAID')
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock, 0)
         self.assertFalse(self.product.in_stock)
+        self.assertTrue(any('client1@example.com' in m.to for m in mail.outbox))
 
         # Second client tries to add the now out-of-stock product to cart
         add_res = self.client.post('/cart/add/', {
@@ -348,3 +361,328 @@ class StockAndOrderTestCase(TestCase):
         })
         self.assertRedirects(order_res, '/cart/')
         self.assertEqual(Order.objects.count(), 0)
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class LegalAndSecurityComplianceTestCase(TestCase):
+
+    def setUp(self):
+        self.sun_product = Product.objects.create(
+            brand='Ray-Ban',
+            model_code='0RB2132',
+            color='Negru Mat',
+            size='M',
+            price=900.00,
+            category='SUN',
+            filter_category='4',
+            manufacturer_info='Luxottica Group S.p.A., Milano',
+        )
+        self.opt_product = Product.objects.create(
+            brand='Armani Exchange',
+            model_code='0AX1019',
+            color='Negru',
+            size='M',
+            price=500.00,
+            category='OPT',
+        )
+
+    def test_first_visit_sets_zero_cookies_and_no_external_fonts(self):
+        res = self.client.get('/')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(dict(res.cookies), {})
+        self.assertIn('Content-Security-Policy', res.headers)
+        self.assertNotContains(res, 'fonts.googleapis.com')
+        self.assertNotContains(res, 'consumer-redress.ec.europa.eu')
+        self.assertContains(res, 'https://reclamatiisal.anpc.ro')
+        self.assertContains(res, 'width="250" height="50"')
+        self.assertContains(res, '<html lang="ro">')
+
+    def test_legal_pages_and_withdrawal_download(self):
+        for url in [
+            '/termeni-si-conditii/',
+            '/politica-de-confidentialitate/',
+            '/politica-de-cookies/',
+            '/accesibilitate/',
+            '/faq/',
+        ]:
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200, f"Failed for {url}")
+
+        dl = self.client.get('/formular-retur/model-retragere.txt')
+        self.assertEqual(dl.status_code, 200)
+        self.assertIn('MODEL DE FORMULAR DE RETRAGERE', dl.content.decode('utf-8'))
+
+    def test_cookie_consent_logging(self):
+        import json
+        from store.models import CookieConsentLog
+        res = self.client.post(
+            '/cookies/consent/',
+            data=json.dumps({
+                'consent_id': 'test-uuid-1234',
+                'banner_version': 'v1.0',
+                'preferences': True,
+                'statistics': False,
+                'marketing': False,
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(res.status_code, 200)
+        log = CookieConsentLog.objects.get(consent_id='test-uuid-1234')
+        self.assertTrue(log.necessary)
+        self.assertTrue(log.preferences)
+        self.assertFalse(log.statistics)
+        self.assertFalse(log.marketing)
+
+    def test_contact_form_submits_and_emails(self):
+        from django.core import mail
+        from store.models import ContactMessage
+        res = self.client.post('/contact/', {
+            'name': 'Ana Pop',
+            'email': 'ana@example.com',
+            'message': 'Întrebare privind o comandă.',
+        })
+        self.assertRedirects(res, '/contact/')
+        self.assertEqual(ContactMessage.objects.count(), 1)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_checkout_requires_post_for_delete_and_shows_payment_obligation(self):
+        self.client.post('/cart/add/', {'action': 'post', 'product_id': self.sun_product.id, 'product_qty': 1})
+        res = self.client.get('/cart/checkout/')
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'Comandă cu obligație de plată')
+
+        get_del = self.client.get(f'/cart/delete/{self.sun_product.id}/')
+        self.assertEqual(get_del.status_code, 405)
+
+        post_del = self.client.post(f'/cart/delete/{self.sun_product.id}/')
+        self.assertRedirects(post_del, '/cart/')
+
+    def test_sunglasses_compliance_info_and_omnibus_price(self):
+        from decimal import Decimal
+        self.sun_product.price = Decimal('700.00')
+        self.sun_product.save()
+        self.sun_product.refresh_from_db()
+        self.assertEqual(self.sun_product.lowest_price_30d, Decimal('900.00'))
+        self.assertTrue(self.sun_product.has_active_discount)
+
+        res = self.client.get(f'/product/{self.sun_product.slug}/')
+        self.assertContains(res, 'Categoria 4')
+        self.assertContains(res, 'nu se utilizează la condus')
+        self.assertContains(res, 'Luxottica Group S.p.A., Milano')
+        self.assertContains(res, 'cel mai mic preț din ultimele 30 de zile: 900,00 RON')
+
+    @override_settings(PRESCRIPTION_ENABLED=True)
+    def test_prescription_requires_art9_consent_and_encrypts_at_rest(self):
+        from store.models import OrderItem
+        from store.crypto import decrypt_rx_value
+
+        # Missing consent -> 400
+        bad = self.client.post('/cart/add/', {
+            'action': 'post',
+            'product_id': self.opt_product.id,
+            'product_qty': 1,
+            'od_sph': '-1.25',
+            'pd': '62',
+        })
+        self.assertEqual(bad.status_code, 400)
+
+        # With explicit consent -> 200
+        ok = self.client.post('/cart/add/', {
+            'action': 'post',
+            'product_id': self.opt_product.id,
+            'product_qty': 1,
+            'od_sph': '-1.25',
+            'pd': '62',
+            'rx_consent': 'true',
+        })
+        self.assertEqual(ok.status_code, 200)
+
+        item = OrderItem(product=self.opt_product, order_id=1, quantity=1, price=500)
+        item.set_rx_data({'od_sph': '-1.25', 'pd': '62'})
+        self.assertTrue(item.od_sph.startswith('rx1$'))
+        self.assertEqual(decrypt_rx_value(item.od_sph), '-1.25')
+        self.assertEqual(item.get_rx_dict()['pd'], '62')
+
+    def test_gdpr_profile_export_and_delete_preserves_orders(self):
+        from django.contrib.auth.models import User
+        from store.models import Order
+
+        user = User.objects.create_user(username='gdpruser', email='gdpr@example.com', password='StrongPass123!', first_name='Mihai', last_name='Ionescu')
+        order = Order.objects.create(user=user, full_name='Mihai Ionescu', email='gdpr@example.com', shipping_address='Str. Test 1', amount_paid=500, paid=True)
+
+        self.client.force_login(user)
+        export_res = self.client.get('/profile/export/')
+        self.assertEqual(export_res.status_code, 200)
+        self.assertIn('Mihai', export_res.content.decode('utf-8'))
+
+        # Logout via GET must fail (405)
+        self.assertEqual(self.client.get('/logout/').status_code, 405)
+
+        del_res = self.client.post('/profile/delete/', {'confirm_password': 'StrongPass123!'})
+        self.assertRedirects(del_res, '/')
+        self.assertFalse(User.objects.filter(id=user.id).exists())
+        order.refresh_from_db()
+        self.assertIsNone(order.user)
+
+    def test_cleanup_retention_command(self):
+        from datetime import timedelta
+        from django.core.management import call_command
+        from django.utils import timezone
+        from store.models import ContactMessage, Order, OrderItem
+
+        old_msg = ContactMessage.objects.create(name='Old', email='old@example.com', message='hi')
+        ContactMessage.objects.filter(pk=old_msg.pk).update(created_at=timezone.now() - timedelta(days=400))
+
+        old_order = Order.objects.create(
+            full_name='Rx Client', email='rx@example.com', shipping_address='Str 1',
+            amount_paid=500, rx_consent_given=True, rx_anonymized=False,
+        )
+        Order.objects.filter(pk=old_order.pk).update(date_ordered=timezone.now() - timedelta(days=800))
+        rx_item = OrderItem(order=old_order, product=self.opt_product, quantity=1, price=500)
+        rx_item.set_rx_data({'od_sph': '-2.00', 'pd': '63'})
+        rx_item.save()
+
+        call_command('cleanup_retention')
+        self.assertEqual(ContactMessage.objects.count(), 0)
+        old_order.refresh_from_db()
+        self.assertTrue(old_order.rx_anonymized)
+        rx_item.refresh_from_db()
+        self.assertIsNone(rx_item.pd)
+
+    @override_settings(BT_IPAY_USER='bt_test', BT_IPAY_PASSWORD='bt_secret', BT_IPAY_CALLBACK_TOKEN='cb_secret_token')
+    def test_bt_ipay_callback_verification_and_idempotency(self):
+        from unittest.mock import patch
+        from django.core import mail
+        from store.models import Order, OrderItem
+
+        order = Order.objects.create(
+            full_name='BT Callback Client',
+            email='btclient@example.com',
+            shipping_address='Str. Test 9',
+            amount_paid=900.00,
+            gateway_order_id='bt-cb-999',
+            paid=False,
+        )
+        OrderItem.objects.create(order=order, product=self.sun_product, quantity=1, price=900.00)
+
+        # Invalid callback token -> 403
+        bad = self.client.post('/cart/bt-ipay/callback/', {'orderId': 'bt-cb-999', 'token': 'wrong'})
+        self.assertEqual(bad.status_code, 403)
+
+        # Valid callback token + verified server-to-server status -> 200, order paid, stock decremented, customer emailed
+        with patch('cart.bt_ipay.get_order_status', return_value={'paid': True, 'order_status': 2}):
+            ok = self.client.post('/cart/bt-ipay/callback/', {'orderId': 'bt-cb-999', 'token': 'cb_secret_token'})
+            self.assertEqual(ok.status_code, 200)
+            # Duplicate callback call is idempotent
+            ok2 = self.client.post('/cart/bt-ipay/callback/', {'orderId': 'bt-cb-999', 'token': 'cb_secret_token'})
+            self.assertEqual(ok2.status_code, 200)
+
+        order.refresh_from_db()
+        self.sun_product.refresh_from_db()
+        self.assertTrue(order.paid)
+        self.assertEqual(self.sun_product.stock, 0)
+        customer_emails = [m for m in mail.outbox if 'btclient@example.com' in m.to]
+        self.assertEqual(len(customer_emails), 1)
+
+    def test_login_brute_force_rate_limit(self):
+        from django.contrib.auth.models import User
+        from django.core.cache import cache
+
+        cache.clear()
+        User.objects.create_user(username='rluser', email='rl@example.com', password='CorrectPassword123!')
+
+        for _ in range(5):
+            self.client.post('/login/', {'username': 'rluser', 'password': 'WrongPassword!'})
+
+        # 6th attempt even with correct password must be blocked for 15 minutes
+        res = self.client.post('/login/', {'username': 'rluser', 'password': 'CorrectPassword123!'}, follow=True)
+        self.assertFalse(res.wsgi_request.user.is_authenticated)
+        self.assertContains(res, 'temporar blocat')
+        cache.clear()
+
+    def test_profile_edit_and_admin_image_validation(self):
+        from django.contrib.auth.models import User
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from store.admin import ProductAdminForm
+
+        user = User.objects.create_user(username='edituser', email='edit@example.com', password='PassWord123!', first_name='Ion', last_name='Pop')
+        self.client.force_login(user)
+        res = self.client.post('/profile/edit/', {
+            'first_name': 'Ioan',
+            'last_name': 'Popescu',
+            'email': 'ioan.popescu@example.com',
+        })
+        self.assertRedirects(res, '/profile/')
+        user.refresh_from_db()
+        self.assertEqual(user.first_name, 'Ioan')
+        self.assertEqual(user.email, 'ioan.popescu@example.com')
+
+        fake_img = SimpleUploadedFile('not_an_image.jpg', b'not-valid-image-bytes', content_type='image/jpeg')
+        form = ProductAdminForm(
+            data={
+                'brand': 'Test', 'color': 'Negru', 'size': 'M', 'price': '100.00',
+                'stock': 1, 'category': 'SUN', 'sex': 'Unisex', 'ce_marked': True,
+            },
+            files={'image': fake_img},
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn('image', form.errors)
+
+    def test_admin_rx_access_audit_log_and_2fa_gate(self):
+        from django.contrib.auth.models import User
+        from store.models import Admin2FAProfile, DataAccessLog, Order, OrderItem
+        from store.totp import generate_totp_secret, get_totp_token
+
+        staff = User.objects.create_superuser(username='admin2fa', email='admin@example.com', password='AdminPass123!')
+        secret = generate_totp_secret()
+        profile = Admin2FAProfile(user=staff, enabled=True)
+        profile.set_secret(secret)
+        profile.save()
+
+        order = Order.objects.create(
+            full_name='Rx Order', email='rxorder@example.com', shipping_address='Str 2',
+            amount_paid=500, rx_consent_given=True,
+        )
+        rx_item = OrderItem(order=order, product=self.opt_product, quantity=1, price=500)
+        rx_item.set_rx_data({'od_sph': '-1.50', 'pd': '64'})
+        rx_item.save()
+
+        self.client.force_login(staff)
+        # Before TOTP verification, /admin/ redirects to /admin-2fa/verify/
+        blocked = self.client.get('/admin/')
+        self.assertRedirects(blocked, '/admin-2fa/verify/')
+
+        # Valid TOTP unlocks /admin/
+        token = get_totp_token(secret)
+        verify = self.client.post('/admin-2fa/verify/', {'code': token})
+        self.assertRedirects(verify, '/admin/')
+
+        # Viewing Rx order in Admin records DataAccessLog
+        detail = self.client.get(f'/admin/store/order/{order.id}/change/')
+        self.assertEqual(detail.status_code, 200)
+        self.assertTrue(DataAccessLog.objects.filter(action='ADMIN_VIEW_RX_ORDER', target_id=str(order.id)).exists())
+
+    def test_excel_export_reimport_compliance_fields(self):
+        import io
+        import openpyxl
+        from store.excel_import import export_products_to_xlsx, import_products_from_excel
+
+        xlsx_bytes = export_products_to_xlsx(Product.objects.filter(id=self.sun_product.id))
+        wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes))
+        ws = wb.active
+        headers = [c.value for c in ws[1]]
+        self.assertIn('filter_category', headers)
+        self.assertIn('manufacturer_info', headers)
+        self.assertIn('ce_marked', headers)
+
+        ws.cell(row=2, column=headers.index('filter_category') + 1, value='3')
+        ws.cell(row=2, column=headers.index('manufacturer_info') + 1, value='EssilorLuxottica EU')
+
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        res = import_products_from_excel(buf)
+        self.assertEqual(res['updated'], 1)
+        self.sun_product.refresh_from_db()
+        self.assertEqual(self.sun_product.filter_category, '3')
+        self.assertEqual(self.sun_product.manufacturer_info, 'EssilorLuxottica EU')

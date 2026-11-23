@@ -1,16 +1,42 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ro">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Imagister</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet">
+    <title>{% block title %}Imagister — Optică Medicală și Ochelari Premium{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{% static 'images/logo.svg' %}">
+    <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
-    <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script> 
+    <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
     <link rel="stylesheet" href="https://unpkg.com/lenis@1.1.13/dist/lenis.css">
+    <script src="{% static 'js/cookie-consent.js' %}" defer></script>
 <style>
+/* ♿ ACCESSIBILITY: SKIP LINK & FOCUS */
+.skip-to-content {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 2000;
+    background: #000;
+    color: #fff;
+    padding: 12px 20px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+.skip-to-content:focus {
+    left: 12px;
+    top: 12px;
+    color: #fff;
+    outline: 3px solid #f59e0b;
+}
+:focus-visible {
+    outline: 2px solid #000 !important;
+    outline-offset: 2px !important;
+}
+
 /* 🪄 SMOOTH SCROLLING */
 html.lenis, html.lenis body {
   height: auto;
@@ -66,7 +92,7 @@ html.lenis, html.lenis body {
 
 body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    color: #333;
+    color: #222;
     background-color: #fcfcfc;
 }
 
@@ -79,15 +105,13 @@ body {
     top: 0;
     left: 100%;
     margin-top: -5px;
-    display: none; /* Hide by default */
+    display: none;
 }
 
-/* Show the submenu when hovering over the parent item */
 .dropdown-submenu:hover > .dropdown-menu {
     display: block;
 }
 
-/* Tiny arrow indicator for submenu items */
 .dropdown-submenu > a::after {
     content: "›";
     float: right;
@@ -101,8 +125,8 @@ body {
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.88);
-    border: 1px solid rgba(0, 0, 0, 0.08);
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(0, 0, 0, 0.12);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -112,7 +136,6 @@ body {
     z-index: 5;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
     transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-    outline: none;
 }
 
 .fav-heart-btn:hover {
@@ -145,49 +168,157 @@ body {
 }
 
 @keyframes heartPop {
-    0% {
-        transform: scale(1);
-    }
-    35% {
-        transform: scale(1.42);
-    }
-    65% {
-        transform: scale(0.88);
-    }
-    100% {
-        transform: scale(1);
-    }
+    0% { transform: scale(1); }
+    35% { transform: scale(1.42); }
+    65% { transform: scale(0.88); }
+    100% { transform: scale(1); }
+}
+
+/* 🍪 COOKIE BANNER (Equal prominence Accept / Reject, Legea 506/2004 & GDPR) */
+#cookie-consent-banner {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 1080;
+    background: #111;
+    color: #fff;
+    border-top: 2px solid #333;
+    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.25);
+}
+.btn-cookie-equal {
+    background-color: #fff;
+    color: #111;
+    border: 1px solid #fff;
+    border-radius: 0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding: 10px 20px;
+}
+.btn-cookie-equal:hover, .btn-cookie-equal:focus {
+    background-color: #e5e5e5;
+    color: #000;
 }
 </style>
 </head>
 <body>
+
+<a href="#main-content" class="skip-to-content">Sari la conținutul principal</a>
 
 {% include 'navbar.html' %}
 
 <div class="container-fluid px-4 px-xl-5 mt-3">
     {% if messages %}
         {% for message in messages %}
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <div class="alert {% if 'error' in message.tags %}alert-danger{% else %}alert-success{% endif %} alert-dismissible fade show rounded-0" role="alert">
                 {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Închide mesajul"></button>
             </div>
         {% endfor %}
     {% endif %}
 </div>
 
+<main id="main-content" tabindex="-1">
 {% block content %}
 {% endblock %}
+</main>
+
+<!-- Cookie Consent Banner (First Visit) -->
+<section id="cookie-consent-banner" class="d-none py-3 px-4 px-xl-5" role="region" aria-label="Preferințe module cookie">
+    <div class="container-fluid">
+        <div class="row align-items-center g-3">
+            <div class="col-lg-7">
+                <h2 class="h6 text-uppercase fw-bold mb-1" style="letter-spacing: 1px;">Respectăm confidențialitatea dumneavoastră</h2>
+                <p class="small text-white-50 mb-0" style="line-height: 1.55;">
+                    Folosim cookie-uri strict necesare pentru funcționarea coșului și securitatea site-ului. Cookie-urile opționale (preferințe, statistici, marketing) sunt dezactivate implicit și se încarcă doar cu acordul dumneavoastră.
+                    <a href="{% url 'cookie_policy' %}" class="text-white text-decoration-underline">Politica de Cookies</a> •
+                    <a href="{% url 'privacy_policy' %}" class="text-white text-decoration-underline">Politica de Confidențialitate</a>
+                </p>
+            </div>
+            <div class="col-lg-5 d-flex flex-wrap justify-content-lg-end gap-2">
+                <button type="button" id="cookie-accept-all" class="btn btn-cookie-equal">Accept toate</button>
+                <button type="button" id="cookie-reject-all" class="btn btn-cookie-equal">Refuz toate</button>
+                <button type="button" id="cookie-open-settings" class="btn btn-outline-light rounded-0 px-3 py-2 small text-uppercase fw-bold" style="font-size: 0.75rem; letter-spacing: 1px;">Setări cookies</button>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Cookie Settings Modal -->
+<div class="modal fade" id="cookieSettingsModal" tabindex="-1" aria-labelledby="cookieSettingsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content rounded-0 border-0 shadow-lg">
+            <div class="modal-header border-bottom px-4 py-3">
+                <h2 class="modal-title h5 premium-heading fw-bold" id="cookieSettingsModalLabel">Setări Module Cookie</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Închide fereastra de setări cookie"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="small text-muted mb-4">
+                    Puteți alege categoriile de cookie-uri pe care le permiteți. Nicio categorie opțională nu este bifată implicit. Puteți modifica sau retrage consimțământul oricând din subsolul site-ului.
+                </p>
+
+                <div class="border p-3 mb-3 bg-light">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong class="d-block small text-uppercase">Strict necesare</strong>
+                            <span class="small text-muted">Indispensabile pentru coș, sesiune, protecție CSRF și salvarea preferințelor cookie.</span>
+                        </div>
+                        <span class="badge bg-dark rounded-0">Mereu active</span>
+                    </div>
+                </div>
+
+                <div class="border p-3 mb-3">
+                    <div class="form-check form-switch d-flex justify-content-between align-items-center ps-0">
+                        <div class="pe-3">
+                            <label class="form-check-label fw-bold small text-uppercase d-block" for="consent-pref">Preferințe</label>
+                            <span class="small text-muted">Rețin preferințele de afișare și interfață.</span>
+                        </div>
+                        <input class="form-check-input ms-auto" type="checkbox" role="switch" id="consent-pref">
+                    </div>
+                </div>
+
+                <div class="border p-3 mb-3">
+                    <div class="form-check form-switch d-flex justify-content-between align-items-center ps-0">
+                        <div class="pe-3">
+                            <label class="form-check-label fw-bold small text-uppercase d-block" for="consent-stat">Statistici / Analytics</label>
+                            <span class="small text-muted">Măsurare trafic agregat (dezactivat implicit).</span>
+                        </div>
+                        <input class="form-check-input ms-auto" type="checkbox" role="switch" id="consent-stat">
+                    </div>
+                </div>
+
+                <div class="border p-3 mb-4">
+                    <div class="form-check form-switch d-flex justify-content-between align-items-center ps-0">
+                        <div class="pe-3">
+                            <label class="form-check-label fw-bold small text-uppercase d-block" for="consent-mkt">Marketing</label>
+                            <span class="small text-muted">Măsurare conversii și publicitate personalizată (dezactivat implicit).</span>
+                        </div>
+                        <input class="form-check-input ms-auto" type="checkbox" role="switch" id="consent-mkt">
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-end gap-2">
+                    <button type="button" id="cookie-modal-reject-all" class="btn btn-outline-dark rounded-0 px-3 py-2 small text-uppercase fw-bold">Refuz toate</button>
+                    <button type="button" id="cookie-save-preferences" class="btn btn-outline-dark rounded-0 px-3 py-2 small text-uppercase fw-bold">Salvează selecția</button>
+                    <button type="button" id="cookie-modal-accept-all" class="btn btn-dark rounded-0 px-3 py-2 small text-uppercase fw-bold">Accept toate</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    const lenis = new Lenis()
-
-    function raf(time) {
-      lenis.raf(time)
-      requestAnimationFrame(raf)
+    if (typeof Lenis !== 'undefined') {
+        const lenis = new Lenis();
+        function raf(time) {
+            lenis.raf(time);
+            requestAnimationFrame(raf);
+        }
+        requestAnimationFrame(raf);
     }
-
-    requestAnimationFrame(raf)
 
     function getCsrfToken() {
         const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/);
@@ -205,7 +336,7 @@ body {
 
         allButtons.forEach(b => {
             b.classList.remove('animating');
-            void b.offsetWidth; // trigger reflow for animation restart
+            void b.offsetWidth;
             if (isNowActive) {
                 b.classList.add('active', 'animating');
             } else {
@@ -256,54 +387,70 @@ body {
     }
 </script>
 
-<footer class="bg-dark text-white pt-5 pb-3 mt-5">
+<footer class="bg-dark text-white pt-5 pb-4 mt-5">
     <div class="container-fluid px-4 px-xl-5">
         <div class="row g-4 text-center text-md-start">
 
-            <div class="col-md-4">
-                <h5 class="text-uppercase mb-3 fw-light" style="letter-spacing: 3px;">Imagister</h5>
-                <p class="small text-white-50 pe-md-4">Profesionalism la cele mai înalte standarde, servicii de optica și chirurgie, tehnologii moderne  și colaborări cu firme internaționale de prestigiu. Totul pentru sănătatea  și confortul vederii pacienților.
-Excelență, implicare și dedicare!</p>
+            <div class="col-md-3">
+                <h2 class="h5 text-uppercase mb-3 fw-light" style="letter-spacing: 3px;">Imagister</h2>
+                <p class="small text-white-50 pe-md-3">
+                    Optică și ochelari premium.
+                    {{ company_info.legal_name|default:"SC Ochi Căprui SRL" }}<br>
+                    CUI: {{ company_info.cui|default:"RO39622173" }}<br>
+                    Reg. Com.: {{ company_info.reg_com|default:"J2018000665305" }}<br>
+                    Capital social: {{ company_info.capital_social }}
+                </p>
             </div>
 
-            <div class="col-md-4">
-                <h6 class="text-uppercase mb-3" style="letter-spacing: 1.5px;">Asistență Clienți</h6>
+            <div class="col-md-3">
+                <h2 class="h6 text-uppercase mb-3" style="letter-spacing: 1.5px;">Asistență Clienți</h2>
                 <ul class="list-unstyled small text-white-50">
                     <li class="mb-2"><a href="{% url 'contact' %}" class="text-white-50 text-decoration-none">Contactează-ne</a></li>
-                    <li class="mb-2"><a href="{% url 'livrare_si_retur' %}" class="text-white-50 text-decoration-none">Livrare & Retur</a></li>
+                    <li class="mb-2"><a href="{% url 'livrare_si_retur' %}" class="text-white-50 text-decoration-none">Livrare &amp; Retur</a></li>
                     <li class="mb-2"><a href="{% url 'formular_retur' %}" class="text-white-50 text-decoration-none">Formular de Retur</a></li>
-                    <li class="mb-2"><a href="#" class="text-white-50 text-decoration-none">Întrebări Frecvente (FAQ)</a></li>
+                    <li class="mb-2"><a href="{% url 'faq' %}" class="text-white-50 text-decoration-none">Întrebări Frecvente (FAQ)</a></li>
                 </ul>
             </div>
 
-            <div class="col-md-4">
-                <h6 class="text-uppercase mb-3" style="letter-spacing: 1.5px;">Magazin Principal</h6>
+            <div class="col-md-3">
+                <h2 class="h6 text-uppercase mb-3" style="letter-spacing: 1.5px;">Informații Legale</h2>
                 <ul class="list-unstyled small text-white-50">
-                    <li class="mb-2">Piața 25 Octombrie Nr.16</li>
-                    <li class="mb-2">Satu Mare, România 440006</li>
-                    <li class="mb-2 mt-3">Luni-Vineri: 09:00 - 17:00</li>
+                    <li class="mb-2"><a href="{% url 'terms_conditions' %}" class="text-white-50 text-decoration-none">Termeni și Condiții</a></li>
+                    <li class="mb-2"><a href="{% url 'privacy_policy' %}" class="text-white-50 text-decoration-none">Politica de Confidențialitate</a></li>
+                    <li class="mb-2"><a href="{% url 'cookie_policy' %}" class="text-white-50 text-decoration-none">Politica de Cookies</a></li>
+                    <li class="mb-2"><a href="{% url 'accessibility_statement' %}" class="text-white-50 text-decoration-none">Declarația de Accesibilitate</a></li>
+                    <li class="mb-2"><a href="#" data-open-cookie-settings class="text-white text-decoration-underline">Setări cookies</a></li>
+                </ul>
+            </div>
+
+            <div class="col-md-3">
+                <h2 class="h6 text-uppercase mb-3" style="letter-spacing: 1.5px;">Date Contact &amp; Sediu</h2>
+                <ul class="list-unstyled small text-white-50">
+                    <li class="mb-2"><strong>Sediu social:</strong> {{ company_info.registered_address }}</li>
+                    <li class="mb-2"><strong>Punct de lucru:</strong> {{ company_info.showroom_address }}</li>
+                    <li class="mb-2"><strong>Program:</strong> {{ company_info.schedule }}</li>
+                    <li class="mb-2"><strong>Tel:</strong> <a href="tel:{{ company_info.phone }}" class="text-white-50 text-decoration-none">{{ company_info.phone }}</a></li>
+                    <li class="mb-2"><strong>Email:</strong> <a href="mailto:{{ company_info.email }}" class="text-white-50 text-decoration-none">{{ company_info.email }}</a></li>
+                    {% if prescription_enabled %}
+                    <li class="mb-2"><strong>Aviz ANMDMR:</strong> {{ company_info.anmdmr_notice }}</li>
+                    {% endif %}
                 </ul>
             </div>
 
         </div>
 
-        <hr class="border-secondary mt-5 mb-4">
+        <hr class="border-secondary mt-4 mb-4">
 
-        <!-- ANPC SAL & SOL Mandatory Pictograms -->
-        <div class="d-flex flex-wrap justify-content-center align-items-center gap-3 mb-4">
-            <a href="https://anpc.ro/ce-este-sal/" target="_blank" rel="noopener noreferrer" title="ANPC - Soluționarea Alternativă a Litigiilor (SAL)" class="d-inline-block">
-                <img src="{% static 'images/anpc-sal.svg' %}" alt="ANPC - Soluționarea Alternativă a Litigiilor" style="height: 50px; width: auto; border-radius: 8px; transition: transform 0.2s ease, opacity 0.2s ease;" onmouseover="this.style.transform='scale(1.03)'" onmouseout="this.style.transform='scale(1)'">
-            </a>
-            <a href="https://consumer-redress.ec.europa.eu/site-relocation_en" target="_blank" rel="noopener noreferrer" title="Soluționarea Online a Litigiilor (SOL)" class="d-inline-block">
-                <img src="{% static 'images/anpc-sol.svg' %}" alt="Soluționarea Online a Litigiilor (SOL)" style="height: 50px; width: auto; border-radius: 8px; transition: transform 0.2s ease, opacity 0.2s ease;" onmouseover="this.style.transform='scale(1.03)'" onmouseout="this.style.transform='scale(1)'">
+        <!-- ANPC SAL Mandatory Pictogram (Ordin ANPC nr. 270/2026: 250x50 px -> https://reclamatiisal.anpc.ro) -->
+        <div class="d-flex flex-wrap justify-content-center align-items-center gap-3 mb-3">
+            <a href="https://reclamatiisal.anpc.ro" target="_blank" rel="noopener noreferrer" title="ANPC - Soluționarea Alternativă a Litigiilor (SAL)" class="d-inline-block">
+                <img src="{% static 'images/anpc-sal.svg' %}" alt="ANPC - Soluționarea Alternativă a Litigiilor (SAL)" width="250" height="50" style="width: 250px; height: 50px; border-radius: 6px;">
             </a>
         </div>
 
-        <div class="text-center small text-white-50" style="letter-spacing: 1px;">
-            &copy; {% now "Y" %} Sc Ochi Căprui Srl
-Ro39622173
-J2018000665305
-Sediul. Strada Avram Iancu,Nr.34
+        <div class="text-center small text-white-50" style="letter-spacing: 0.5px;">
+            &copy; {% now "Y" %} {{ company_info.legal_name|default:"SC Ochi Căprui SRL" }} • CUI: {{ company_info.cui|default:"RO39622173" }} • Nr. Reg. Com.: {{ company_info.reg_com|default:"J2018000665305" }} •
+            <a href="https://anpc.ro/" target="_blank" rel="noopener noreferrer" class="text-white-50 text-decoration-underline">ANPC</a>
         </div>
     </div>
 </footer>

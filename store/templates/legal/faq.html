@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Întrebări Frecvente (FAQ) — Imagister{% endblock %}
+{% block content %}
+<div class="container py-5 my-4" style="max-width: 920px;">
+    <div class="mb-4">
+        <h1 class="premium-heading display-5 fw-bold">Întrebări Frecvente (FAQ)</h1>
+        <p class="text-muted small">Informații rapide despre comenzi, livrare, plată, retur și garanție</p>
+    </div>
+
+    <div class="accordion rounded-0" id="faqAccordion">
+        <div class="accordion-item rounded-0">
+            <h2 class="accordion-header">
+                <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
+                    Cum pot plasa o comandă? Este necesar cont de client?
+                </button>
+            </h2>
+            <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqAccordion">
+                <div class="accordion-body">
+                    Puteți comanda atât cu cont de client, cât și fără cont (<em>guest checkout</em>). La finalizare, apăsați butonul „Comandă cu obligație de plată” pentru a fi redirecționat către pagina securizată 3D Secure a Băncii Transilvania (BT iPay).
+                </div>
+            </div>
+        </div>
+        <div class="accordion-item rounded-0">
+            <h2 class="accordion-header">
+                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
+                    Care este termenul și costul de livrare?
+                </button>
+            </h2>
+            <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                <div class="accordion-body">
+                    Termenul estimat de livrare este de 3–5 zile lucrătoare (până la 7 zile în perioade aglomerate), prin {{ company_info.courier_name }}. {{ shipping_summary }}
+                </div>
+            </div>
+        </div>
+        <div class="accordion-item rounded-0">
+            <h2 class="accordion-header">
+                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
+                    Cum pot returna un produs?
+                </button>
+            </h2>
+            <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                <div class="accordion-body">
+                    Aveți dreptul de retragere în termen de 14 zile calendaristice de la primirea coletului. Puteți completa <a href="{% url 'formular_retur' %}">Formularul de Retur</a> sau ne puteți scrie la <a href="mailto:{{ company_info.email }}">{{ company_info.email }}</a>. Consultați toate detaliile și excepțiile pe pagina <a href="{% url 'livrare_si_retur' %}">Livrare și Retur</a>.
+                </div>
+            </div>
+        </div>
+        <div class="accordion-item rounded-0">
+            <h2 class="accordion-header">
+                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4">
+                    Ce garanție au produsele?
+                </button>
+            </h2>
+            <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                <div class="accordion-body">
+                    Produsele beneficiază de garanția legală de conformitate de 2 ani conform OUG nr. 140/2021.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

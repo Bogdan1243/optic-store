@@ -94,7 +94,7 @@
         font-size: 0.9rem;
     }
     .spec-label {
-        color: #6c757d;
+        color: #495057;
         font-weight: 500;
     }
     .spec-value {
@@ -138,26 +138,20 @@
         bottom: 16px;
         left: 50%;
         transform: translateX(-50%);
-        background: rgba(17, 17, 17, 0.65);
+        background: #111111;
         color: #ffffff;
         font-size: 0.72rem;
         font-weight: 500;
         letter-spacing: 0.5px;
         padding: 5px 14px;
         border-radius: 20px;
-        backdrop-filter: blur(4px);
-        -webkit-backdrop-filter: blur(4px);
         pointer-events: none;
         z-index: 5;
-        transition: opacity 0.25s ease, transform 0.25s ease;
+        transition: transform 0.25s ease;
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-        opacity: 0.85;
-    }
-    .product-detail-image-wrapper:hover .zoom-hint-badge {
-        opacity: 0.4;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
     }
     .lightbox-modal-dialog {
         max-width: 94vw;
@@ -188,28 +182,30 @@
     <div class="row gx-lg-5 align-items-start">
         <!-- Product Image Gallery -->
         <div class="col-lg-7 mb-5 mb-lg-0">
-            <div class="product-detail-image-wrapper mb-3" onclick="openLightbox()">
-                <button class="img-nav-btn prev-btn" id="prevImgBtn" onclick="event.stopPropagation(); navigateImage(-1)" aria-label="Previous Image" style="display: none;">
+            <div class="product-detail-image-wrapper mb-3">
+                <button type="button" class="img-nav-btn prev-btn" id="prevImgBtn" onclick="navigateImage(-1)" aria-label="Imaginea anterioară" style="display: none;">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
                 </button>
 
-                {% if product.get_image_url %}
-                    <img id="mainProductImage" src="{{ product.get_image_url }}" class="img-fluid" alt="{{ product.brand }}">
-                {% else %}
-                    <div class="text-muted p-5 border rounded text-center">Fără imagine disponibilă</div>
-                {% endif %}
+                <button type="button" class="border-0 bg-transparent p-0 w-100 h-100 d-flex align-items-center justify-content-center" onclick="openLightbox()" aria-label="Deschide galeria mărită pentru {{ product.brand }}">
+                    {% if product.get_image_url %}
+                        <img id="mainProductImage" src="{{ product.get_image_url }}" class="img-fluid" alt="{{ product.brand }} {{ product.color }}">
+                    {% else %}
+                        <span class="text-dark p-5 border rounded text-center">Fără imagine disponibilă</span>
+                    {% endif %}
 
-                <span class="zoom-hint-badge" id="zoomHintBadge">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="11" cy="11" r="8"></circle>
-                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                        <line x1="11" y1="8" x2="11" y2="14"></line>
-                        <line x1="8" y1="11" x2="14" y2="11"></line>
-                    </svg>
-                    Click pentru mărire
-                </span>
+                    <span class="zoom-hint-badge" id="zoomHintBadge">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            <line x1="11" y1="8" x2="11" y2="14"></line>
+                            <line x1="8" y1="11" x2="14" y2="11"></line>
+                        </svg>
+                        Click pentru mărire
+                    </span>
+                </button>
 
-                <button class="img-nav-btn next-btn" id="nextImgBtn" onclick="event.stopPropagation(); navigateImage(1)" aria-label="Next Image" style="display: none;">
+                <button type="button" class="img-nav-btn next-btn" id="nextImgBtn" onclick="navigateImage(1)" aria-label="Imaginea următoare" style="display: none;">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
                 </button>
             </div>
@@ -218,11 +214,11 @@
             {% if product.get_image_url or product.images.all %}
             <div class="d-flex flex-wrap gap-2 justify-content-center justify-content-lg-start">
                 {% if product.image %}
-                    <img src="{{ product.image.url }}" class="product-thumbnail active" onclick="changeMainImage('{{ product.image.url }}', this)" alt="Main Image">
+                    <img src="{{ product.image.url }}" class="product-thumbnail active" role="button" tabindex="0" onclick="changeMainImage('{{ product.image.url }}', this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();changeMainImage('{{ product.image.url }}', this);}" alt="{{ product.brand }} imagine principală">
                 {% endif %}
                 {% for img_obj in product.images.all %}
                     {% if img_obj.image %}
-                        <img src="{{ img_obj.image.url }}" class="product-thumbnail {% if not product.image and forloop.first %}active{% endif %}" onclick="changeMainImage('{{ img_obj.image.url }}', this)" alt="Gallery Image {{ forloop.counter }}">
+                        <img src="{{ img_obj.image.url }}" class="product-thumbnail {% if not product.image and forloop.first %}active{% endif %}" role="button" tabindex="0" onclick="changeMainImage('{{ img_obj.image.url }}', this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();changeMainImage('{{ img_obj.image.url }}', this);}" alt="{{ product.brand }} galerie {{ forloop.counter }}">
                     {% endif %}
                 {% endfor %}
             </div>
@@ -254,12 +250,19 @@
             {% endif %}
             <p class="text-muted text-uppercase small mb-4" style="letter-spacing: 2px;">Colecția {% if product.category == 'SUN' %}Ochelari de soare{% else %}Ochelari de vedere{% endif %}</p>
 
-            <div class="d-flex align-items-center gap-3 mb-4">
+            <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
                 <h3 class="fw-light mb-0 text-dark">{{ product.price }} RON</h3>
+                {% if product.has_active_discount %}
+                    <span class="text-muted text-decoration-line-through small">{{ product.omnibus_reference_price }} RON</span>
+                    <span class="small text-muted">(cel mai mic preț din ultimele 30 de zile: {{ product.omnibus_reference_price }} RON)</span>
+                {% endif %}
+                <span class="small text-muted">
+                    {% if product.category == 'SUN' %}(TVA inclus){% else %}(preț final • scutit de TVA art. 294 alin. 5 lit. c CF){% endif %}
+                </span>
                 {% if product.in_stock %}
-                    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-0 text-uppercase px-2 py-1" style="font-size: 0.7rem; letter-spacing: 1px;">În stoc</span>
+                    <span class="badge border rounded-0 text-uppercase px-2 py-1" style="font-size: 0.7rem; letter-spacing: 1px; background-color: #d1e7dd; color: #0f5132; border-color: #a3cfbb !important;">În stoc</span>
                 {% else %}
-                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-0 text-uppercase px-2 py-1" style="font-size: 0.7rem; letter-spacing: 1px;">Stoc epuizat</span>
+                    <span class="badge border rounded-0 text-uppercase px-2 py-1" style="font-size: 0.7rem; letter-spacing: 1px; background-color: #f8d7da; color: #842029; border-color: #f1aeb5 !important;">Stoc epuizat</span>
                 {% endif %}
             </div>
 
@@ -280,10 +283,10 @@
                 <div class="d-flex flex-wrap gap-2">
                     {% for variant in variants %}
                         <a href="{% url 'product_detail' variant.slug %}" 
-                           class="color-variant-pill d-inline-flex align-items-center gap-2 text-decoration-none px-3 py-2 border {% if variant.id == product.id %}border-dark bg-white fw-bold shadow-sm{% else %}border-light-subtle bg-white text-muted opacity-75{% endif %}"
+                           class="color-variant-pill d-inline-flex align-items-center gap-2 text-decoration-none px-3 py-2 border {% if variant.id == product.id %}border-dark bg-white fw-bold shadow-sm text-dark{% else %}border-secondary-subtle bg-white text-dark{% endif %}"
                            title="Schimbă pe culoarea {{ variant.color }}{% if not variant.in_stock %} (Stoc epuizat){% endif %}">
                             <span class="rounded-circle d-inline-block border" style="width: 14px; height: 14px; background-color: {{ variant.get_color_hex_default }};"></span>
-                            <span class="small {% if not variant.in_stock %}text-decoration-line-through text-muted{% endif %}">{{ variant.color }}</span>
+                            <span class="small {% if not variant.in_stock %}text-decoration-line-through{% endif %}">{{ variant.color }}</span>
                         </a>
                     {% endfor %}
                 </div>
@@ -306,7 +309,7 @@
                 <div class="d-flex flex-wrap gap-2" id="sizePickerGroup">
                     {% for sz in sizes %}
                         <button type="button"
-                                class="color-variant-pill size-variant-pill d-inline-flex align-items-center justify-content-center px-3 py-2 border {% if forloop.first %}border-dark bg-white fw-bold shadow-sm text-dark{% else %}border-light-subtle bg-white text-muted opacity-75{% endif %}"
+                                class="color-variant-pill size-variant-pill d-inline-flex align-items-center justify-content-center px-3 py-2 border {% if forloop.first %}border-dark bg-white fw-bold shadow-sm text-dark{% else %}border-secondary-subtle bg-white text-dark{% endif %}"
                                 style="min-width: 48px; cursor: pointer; transition: all 0.2s ease;"
                                 data-size="{{ sz }}"
                                 data-size-index="{{ forloop.counter0 }}"
@@ -455,13 +458,42 @@
                 <div class="row g-4">
                     <div class="col-6">
                         <h6 class="text-uppercase small fw-bold mb-2 " style="letter-spacing: 1px;">Livrare</h6>
-                        <p class="text-muted small mb-0">Livrare gratuită la comenziile de minim 3 produse.</p>
+                        <p class="text-muted small mb-0">{{ shipping_summary }} Livrare în 3–5 zile lucrătoare.</p>
                     </div>
                     <div class="col-6">
                         <h6 class="text-uppercase small fw-bold mb-2" style="letter-spacing: 1px;">Retur</h6>
-                        <p class="text-muted small mb-0">Politică de retur simplă în termen de 14 de zile.</p>
+                        <p class="text-muted small mb-0">
+                            Drept de retragere 14 zile calendaristice (cost retur suportat de client).
+                            {% if product.category == 'OPT' and prescription_enabled %}
+                                Lentilele pe rețetă sunt exceptate de la retur; rama rămâne returnabilă.
+                            {% endif %}
+                            <a href="{% url 'livrare_si_retur' %}" class="text-dark text-decoration-underline">Detalii</a>
+                        </p>
                     </div>
                 </div>
+
+                {% if product.category == 'SUN' %}
+                <div class="mt-4 p-3 border bg-light small">
+                    <div class="text-uppercase fw-bold mb-2" style="letter-spacing: 1px; font-size: 0.72rem;">Conformitate Ochelari de Soare (Reg. UE 2016/425)</div>
+                    <ul class="list-unstyled mb-0 text-muted">
+                        <li><strong>Marcaj CE:</strong> {% if product.ce_marked %}Da (conformitate europeană){% else %}[DE COMPLETAT]{% endif %}</li>
+                        <li><strong>Categorie filtru UV (0–4):</strong> {% if product.filter_category %}{{ product.get_filter_category_display }}{% else %}[DE COMPLETAT: Categoria filtru 0–4]{% endif %}</li>
+                        {% if product.filter_category == '4' %}
+                        <li class="text-danger fw-bold mt-1">Avertisment: Categoria 4 — nu se utilizează la condus sau în trafic rutier!</li>
+                        {% endif %}
+                        <li><strong>Producător / Importator UE:</strong> {{ product.manufacturer_info|default:"[DE COMPLETAT: Denumire și adresă producător/importator]" }}</li>
+                    </ul>
+                </div>
+                {% elif product.category == 'OPT' and prescription_enabled %}
+                <div class="mt-4 p-3 border bg-light small">
+                    <div class="text-uppercase fw-bold mb-2" style="letter-spacing: 1px; font-size: 0.72rem;">Conformitate Dispozitive Medicale (MDR 2017/745)</div>
+                    <ul class="list-unstyled mb-0 text-muted">
+                        <li><strong>Marcaj CE:</strong> {% if product.ce_marked %}Da{% else %}[DE COMPLETAT]{% endif %}</li>
+                        <li><strong>Producător / Importator:</strong> {{ product.manufacturer_info|default:"[DE COMPLETAT: Producător / Importator]" }}</li>
+                        <li><strong>Aviz ANMDMR:</strong> {{ company_info.anmdmr_notice }}</li>
+                    </ul>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -614,11 +646,11 @@
                         <form method="POST">
                             {% csrf_token %}
                             <div class="mb-3">
-                                <label class="small text-uppercase fw-bold mb-2 d-block">Notă (1 - 5 Stele)</label>
+                                <label for="{{ form.rating.id_for_label }}" class="small text-uppercase fw-bold mb-2 d-block">Notă (1 - 5 Stele)</label>
                                 {{ form.rating }}
                             </div>
                             <div class="mb-4">
-                                <label class="small text-uppercase fw-bold mb-2 d-block">Mesaj / Recenzie</label>
+                                <label for="{{ form.comment.id_for_label }}" class="small text-uppercase fw-bold mb-2 d-block">Mesaj / Recenzie</label>
                                 {{ form.comment }}
                             </div>
                             <button type="submit" class="btn btn-premium w-100 py-2">Trimite Recenzia</button>
@@ -632,7 +664,7 @@
                     {% for review in reviews %}
                         <div class="mb-5 pb-5 {% if not forloop.last %}border-bottom{% endif %}">
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h6 class="text-uppercase small fw-bold m-0" style="letter-spacing: 1px;">{{ review.user.first_name|default:review.user.username }}</h6>
+                                <h6 class="text-uppercase small fw-bold m-0" style="letter-spacing: 1px;">{{ review.user.first_name|default:"Client verificat" }}</h6>
                                 <span class="text-muted small">{{ review.date_added|date:"d.m.Y" }}</span>
                             </div>
                             <div class="text-dark small mb-3">
@@ -822,11 +854,11 @@ function selectProductSize(sizeVal, sizeIndex, btnEl) {
 
     const pills = document.querySelectorAll('.size-variant-pill');
     pills.forEach(p => {
-        p.classList.remove('border-dark', 'fw-bold', 'shadow-sm', 'text-dark');
-        p.classList.add('border-light-subtle', 'text-muted', 'opacity-75');
+        p.classList.remove('border-dark', 'fw-bold', 'shadow-sm');
+        p.classList.add('border-secondary-subtle', 'text-dark');
     });
     if (btnEl) {
-        btnEl.classList.remove('border-light-subtle', 'text-muted', 'opacity-75');
+        btnEl.classList.remove('border-secondary-subtle');
         btnEl.classList.add('border-dark', 'fw-bold', 'shadow-sm', 'text-dark');
     }
 }
@@ -871,6 +903,11 @@ $(document).on('click', '#add-cart-prescription', function(e){
         alert("Te rugăm să introduci distanța pupilară (PD)");
         return;
     }
+    var rxConsent = $('#rx_consent').is(':checked');
+    if(!rxConsent) {
+        alert("Te rugăm să bifezi consimțământul explicit pentru prelucrarea datelor de prescripție (Art. 9 GDPR).");
+        return;
+    }
     $.ajax({
         type: 'POST',
         url: '{% url "cart_add" %}',
@@ -885,6 +922,7 @@ $(document).on('click', '#add-cart-prescription', function(e){
             os_cyl: $('#os_cyl').val(),
             os_axis: $('#os_axis').val(),
             pd: pd_value,
+            rx_consent: 'true',
             csrfmiddlewaretoken: '{{ csrf_token }}',
             action: 'post'
         },
@@ -924,15 +962,15 @@ $(document).on('click', '#add-cart-prescription', function(e){
                 <h6 class="text-uppercase small fw-bold border-bottom pb-2" style="letter-spacing: 1px;">Ochiul Drept (OD)</h6>
             </div>
             <div class="col-md-4 mb-3">
-                <label class="small text-muted text-uppercase mb-2 d-block">Sferă (SPH)</label>
+                <label for="od_sph" class="small text-muted text-uppercase mb-2 d-block">Sferă (SPH)</label>
                 <input type="number" step="0.25" class="form-control prescription-modal-input" id="od_sph" placeholder="0.00">
             </div>
             <div class="col-md-4 mb-3">
-                <label class="small text-muted text-uppercase mb-2 d-block">Cilindru (CYL)</label>
+                <label for="od_cyl" class="small text-muted text-uppercase mb-2 d-block">Cilindru (CYL)</label>
                 <input type="number" step="0.25" class="form-control prescription-modal-input" id="od_cyl" placeholder="0.00">
             </div>
             <div class="col-md-4 mb-3">
-                <label class="small text-muted text-uppercase mb-2 d-block">Ax (AXIS)</label>
+                <label for="od_axis" class="small text-muted text-uppercase mb-2 d-block">Ax (AXIS)</label>
                 <input type="number" step="1" class="form-control prescription-modal-input" id="od_axis" placeholder="0">
             </div>
         </div>
@@ -942,27 +980,38 @@ $(document).on('click', '#add-cart-prescription', function(e){
                 <h6 class="text-uppercase small fw-bold border-bottom pb-2" style="letter-spacing: 1px;">Ochiul Stâng (OS)</h6>
             </div>
             <div class="col-md-4 mb-3">
-                <label class="small text-muted text-uppercase mb-2 d-block">Sferă (SPH)</label>
+                <label for="os_sph" class="small text-muted text-uppercase mb-2 d-block">Sferă (SPH)</label>
                 <input type="number" step="0.25" class="form-control prescription-modal-input" id="os_sph" placeholder="0.00">
             </div>
             <div class="col-md-4 mb-3">
-                <label class="small text-muted text-uppercase mb-2 d-block">Cilindru (CYL)</label>
+                <label for="os_cyl" class="small text-muted text-uppercase mb-2 d-block">Cilindru (CYL)</label>
                 <input type="number" step="0.25" class="form-control prescription-modal-input" id="os_cyl" placeholder="0.00">
             </div>
             <div class="col-md-4 mb-3">
-                <label class="small text-muted text-uppercase mb-2 d-block">Ax (AXIS)</label>
+                <label for="os_axis" class="small text-muted text-uppercase mb-2 d-block">Ax (AXIS)</label>
                 <input type="number" step="1" class="form-control prescription-modal-input" id="os_axis" placeholder="0">
             </div>
         </div>
 
-        <div class="row mb-5">
+        <div class="row mb-4">
             <div class="col-12 mb-4">
                 <h6 class="text-uppercase small fw-bold border-bottom pb-2" style="letter-spacing: 1px;">Distanță Pupilară</h6>
             </div>
             <div class="col-md-6">
-                <label class="small text-muted text-uppercase mb-2 d-block">PD (mm)</label>
+                <label for="pd" class="small text-muted text-uppercase mb-2 d-block">PD (mm)</label>
                 <input type="number" step="0.5" class="form-control prescription-modal-input" id="pd" placeholder="62" required>
             </div>
+        </div>
+
+        <div class="alert alert-warning rounded-0 small mb-3">
+            <strong>Excepție de la retur (art. 16 lit. c OUG 34/2014):</strong> Lentilele cu dioptrii executate conform rețetei sunt produse personalizate și nu pot fi returnate; rama standard rămâne returnabilă.
+        </div>
+
+        <div class="form-check border p-3 bg-light mb-4">
+            <input class="form-check-input ms-0 me-2" type="checkbox" id="rx_consent">
+            <label class="form-check-label small text-muted" for="rx_consent" style="line-height: 1.55;">
+                Îmi exprim <strong>consimțământul explicit (Art. 9 GDPR)</strong> pentru prelucrarea datelor de prescripție optică exclusiv în scopul realizării lentilelor comandate, conform <a href="{% url 'privacy_policy' %}" class="text-dark text-decoration-underline">Politicii de Confidențialitate</a>. <span class="text-danger">*</span>
+            </label>
         </div>
 
         <button type="button" value="{{ product.id }}" class="btn btn-premium w-100 py-3" id="add-cart-prescription">Confirmă & Adaugă în Coș</button>

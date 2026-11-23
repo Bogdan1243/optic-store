@@ -3,8 +3,39 @@ from django.contrib import admin, messages
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import path
-from .models import Product, ProductImage, Order, OrderItem, Review, ReturnRequest
+from PIL import Image
+from .models import (
+    ContactMessage,
+    CookieConsentLog,
+    DataAccessLog,
+    Order,
+    OrderItem,
+    Product,
+    ProductImage,
+    ReturnRequest,
+    Review,
+)
 from .excel_import import import_products_from_excel, generate_sample_xlsx, export_products_to_xlsx
+
+
+def _validate_image_file(file_obj):
+    if not file_obj:
+        return
+    try:
+        pos = file_obj.tell()
+    except Exception:
+        pos = None
+    try:
+        img = Image.open(file_obj)
+        img.verify()
+    except Exception:
+        raise forms.ValidationError("Fișierul încărcat nu este o imagine validă (PNG/JPG/WEBP).")
+    finally:
+        if pos is not None:
+            try:
+                file_obj.seek(pos)
+            except Exception:
+                pass
 
 
 class MultipleFileInput(forms.FileInput):
@@ -19,8 +50,14 @@ class MultipleFileField(forms.FileField):
     def clean(self, data, initial=None):
         single_file_clean = super().clean
         if isinstance(data, (list, tuple)):
-            return [single_file_clean(d, initial) for d in data]
-        return single_file_clean(data, initial)
+            files = [single_file_clean(d, initial) for d in data]
+            for f in files:
+                _validate_image_file(f)
+            return files
+        f = single_file_clean(data, initial)
+        _validate_image_file(f)
+        return f
+
 
 class ProductAdminForm(forms.ModelForm):
     batch_images = MultipleFileField(
@@ -32,6 +69,18 @@ class ProductAdminForm(forms.ModelForm):
     class Meta:
         model = Product
         fields = '__all__'
+
+    def clean_image(self):
+        img = self.cleaned_data.get('image')
+        if img and hasattr(img, 'read'):
+            _validate_image_file(img)
+        return img
+
+    def clean_ar_image(self):
+        img = self.cleaned_data.get('ar_image')
+        if img and hasattr(img, 'read'):
+            _validate_image_file(img)
+        return img
 
 
 class ProductImageInline(admin.TabularInline):
@@ -51,7 +100,14 @@ class ProductAdmin(admin.ModelAdmin):
 
     fieldsets = (
         ('Informații de Bază', {
-            'fields': ('brand', 'model_code', 'slug', 'price', 'stock', 'category', 'sex', 'color', 'color_hex', 'size', 'description', 'image', 'ar_image', 'batch_images')
+            'fields': (
+                'brand', 'model_code', 'slug', 'price', 'previous_price', 'lowest_price_30d',
+                'stock', 'category', 'sex', 'color', 'color_hex', 'size', 'description',
+                'image', 'ar_image', 'batch_images'
+            )
+        }),
+        ('Conformitate Produs (Reg. UE 2016/425 & MDR 2017/745)', {
+            'fields': ('ce_marked', 'filter_category', 'manufacturer_info')
         }),
         ('Specificații Cadru', {
             'fields': ('frame_shape', 'frame_material', 'frame_finish', 'rim_type', 'bridge_length', 'temple_length', 'hinge_to_hinge')
@@ -146,8 +202,60 @@ class ReturnRequestAdmin(admin.ModelAdmin):
     readonly_fields = ('created_at',)
 
 
+class OrderItemInline(admin.TabularInline):
+    model = OrderItem
+    extra = 0
+    fields = ('product', 'quantity', 'price', 'decrypted_rx_summary')
+    readonly_fields = ('product', 'quantity', 'price', 'decrypted_rx_summary')
+
+    @admin.display(description="Date Rețetă (decriptate)")
+    def decrypted_rx_summary(self, obj):
+        if not obj.has_rx:
+            return "—"
+        rx = obj.get_rx_dict()
+        return (
+            f"OD: {rx.get('od_sph') or '0.00'}/{rx.get('od_cyl') or '0.00'}/{rx.get('od_axis') or '0'} | "
+            f"OS: {rx.get('os_sph') or '0.00'}/{rx.get('os_cyl') or '0.00'}/{rx.get('os_axis') or '0'} | "
+            f"PD: {rx.get('pd') or '-'}mm"
+        )
+
+
+class OrderAdmin(admin.ModelAdmin):
+    list_display = ('id', 'full_name', 'email', 'amount_paid', 'paid', 'payment_status', 'shipped', 'rx_consent_given', 'date_ordered')
+    list_filter = ('paid', 'payment_status', 'shipped', 'rx_consent_given', 'rx_anonymized', 'date_ordered')
+    search_fields = ('id', 'full_name', 'email', 'gateway_order_id')
+    readonly_fields = ('date_ordered', 'gateway_order_id', 'payment_status', 'rx_consent_timestamp')
+    inlines = [OrderItemInline]
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        order = self.get_object(request, object_id)
+        if order and any(item.has_rx for item in order.orderitem_set.all()):
+            DataAccessLog.objects.create(
+                actor=request.user if request.user.is_authenticated else None,
+                action='ADMIN_VIEW_RX_ORDER',
+                target_model='Order',
+                target_id=str(order.id),
+            )
+        return super().change_view(request, object_id, form_url, extra_context)
+
+
+class CookieConsentLogAdmin(admin.ModelAdmin):
+    list_display = ('consent_id', 'banner_version', 'necessary', 'preferences', 'statistics', 'marketing', 'created_at')
+    list_filter = ('banner_version', 'preferences', 'statistics', 'marketing', 'created_at')
+    readonly_fields = ('consent_id', 'banner_version', 'necessary', 'preferences', 'statistics', 'marketing', 'created_at')
+
+
+class DataAccessLogAdmin(admin.ModelAdmin):
+    list_display = ('action', 'target_model', 'target_id', 'actor', 'created_at')
+    list_filter = ('action', 'target_model', 'created_at')
+    readonly_fields = ('actor', 'action', 'target_model', 'target_id', 'created_at')
+
+
 admin.site.register(Product, ProductAdmin)
-admin.site.register(Order)
+admin.site.register(Order, OrderAdmin)
 admin.site.register(OrderItem)
 admin.site.register(Review)
 admin.site.register(ReturnRequest, ReturnRequestAdmin)
+admin.site.register(CookieConsentLog, CookieConsentLogAdmin)
+admin.site.register(ContactMessage)
+admin.site.register(DataAccessLog, DataAccessLogAdmin)

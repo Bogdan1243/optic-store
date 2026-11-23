@@ -1,15 +1,16 @@
 {% extends 'base.html' %}
+{% block title %}Contul Meu — Imagister{% endblock %}
 {% block content %}
 
 <div class="container py-5" style="min-height: 70vh;">
     <div class="row justify-content-center">
-        <div class="col-md-8">
-            
-            <h2 class="premium-heading display-4 text-center mb-5">CONTUL MEU</h2>
-            
-            <div class="card border-0 shadow-sm rounded-0">
-                <div class="card-body p-5">
-                    <h5 class="fw-bold mb-4 text-uppercase" style="letter-spacing: 1px;">Detalii Profil</h5>
+        <div class="col-md-9">
+
+            <h1 class="premium-heading display-4 text-center mb-5">CONTUL MEU</h1>
+
+            <div class="card border-0 shadow-sm rounded-0 mb-4">
+                <div class="card-body p-4 p-md-5">
+                    <h2 class="h5 fw-bold mb-4 text-uppercase" style="letter-spacing: 1px;">Detalii Profil</h2>
 
                     <div class="row mb-3 align-items-center border-bottom pb-3">
                         <div class="col-sm-4 text-muted text-uppercase small" style="letter-spacing: 1px;">Nume Complet</div>
@@ -26,18 +27,70 @@
                         <div class="col-sm-8">{{ user.date_joined|date:"d.m.Y" }}</div>
                     </div>
 
-                    <div class="d-flex flex-wrap justify-content-center gap-3 mt-5">
-                        <a href="{% url 'home' %}" class="btn btn-dark px-5 py-3 text-uppercase rounded-0" style="letter-spacing: 1px;">
+                    <div class="d-flex flex-wrap justify-content-center gap-3 mt-4">
+                        <a href="{% url 'home' %}" class="btn btn-dark px-4 py-2 text-uppercase rounded-0" style="letter-spacing: 1px;">
                             Înapoi la Magazin
                         </a>
-                        <a href="{% url 'logout' %}" class="btn btn-outline-dark px-5 py-3 text-uppercase rounded-0" style="letter-spacing: 1px;">
-                            Deconectare
+                        <a href="{% url 'profile_export' %}" class="btn btn-outline-dark px-4 py-2 text-uppercase rounded-0" style="letter-spacing: 1px;">
+                            Descarcă Datele Mele (JSON)
                         </a>
+                        <form method="POST" action="{% url 'logout' %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-dark px-4 py-2 text-uppercase rounded-0" style="letter-spacing: 1px;">
+                                Deconectare
+                            </button>
+                        </form>
                     </div>
-                    <h5 class="fw-bold mb-4 mt-5 text-uppercase" style="letter-spacing: 1px;">Istoric Comenzi</h5>
+                </div>
+            </div>
 
+            <!-- Edit Profile & GDPR Rights -->
+            <div class="row g-4 mb-4">
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm rounded-0 h-100">
+                        <div class="card-body p-4">
+                            <h2 class="h6 fw-bold text-uppercase mb-3" style="letter-spacing: 1px;">Editează Datele Profilului (Art. 16 GDPR)</h2>
+                            <form method="POST" action="{% url 'profile_edit' %}">
+                                {% csrf_token %}
+                                {% for field in edit_form %}
+                                <div class="mb-3">
+                                    <label for="{{ field.id_for_label }}" class="small text-uppercase fw-bold mb-1 d-block">{{ field.label }}</label>
+                                    {{ field }}
+                                </div>
+                                {% endfor %}
+                                <button type="submit" class="btn btn-dark w-100 rounded-0 py-2 text-uppercase small fw-bold">Salvează Modificările</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm rounded-0 h-100">
+                        <div class="card-body p-4 d-flex flex-column">
+                            <h2 class="h6 fw-bold text-uppercase mb-3 text-danger" style="letter-spacing: 1px;">Ștergere Cont (Art. 17 GDPR)</h2>
+                            <p class="small text-muted mb-3">
+                                Ștergerea contului elimină profilul și datele de autentificare. Comenzile deja facturate sunt păstrate strict conform obligațiilor fiscale legale (Legea contabilității 82/1991), fără asociere la cont.
+                            </p>
+                            <form method="POST" action="{% url 'profile_delete' %}" class="mt-auto">
+                                {% csrf_token %}
+                                <div class="mb-3">
+                                    <label for="delete_confirm_password" class="small text-uppercase fw-bold mb-1 d-block">Confirmă parola curentă</label>
+                                    <input id="delete_confirm_password" type="password" name="confirm_password" class="form-control rounded-0 py-2 px-3" required autocomplete="current-password">
+                                </div>
+                                <button type="submit" class="btn btn-outline-danger w-100 rounded-0 py-2 text-uppercase small fw-bold"
+                                        onclick="return confirm('Ești sigur că vrei să ștergi definitiv contul? Această acțiune este ireversibilă.');">
+                                    Șterge Contul Definitiv
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Order History -->
             <div class="card border-0 shadow-sm rounded-0">
-                <div class="card-body p-4">
+                <div class="card-body p-4 p-md-5">
+                    <h2 class="h5 fw-bold mb-4 text-uppercase" style="letter-spacing: 1px;">Istoric Comenzi</h2>
                     {% if orders %}
                         <div class="table-responsive">
                             <table class="table table-hover align-middle mb-0">
@@ -51,13 +104,12 @@
                                 </thead>
                                <tbody>
                                     {% for order in orders %}
-
                                     <tr class="border-bottom">
                                         <td class="fw-bold py-4 align-middle">#{{ order.id }}</td>
                                         <td class="py-4 align-middle">{{ order.date_ordered|date:"d.m.Y" }}</td>
                                         <td class="py-4 align-middle">{{ order.amount_paid }} RON</td>
                                         <td class="py-4 align-middle">
-                                            <div class="d-flex justify-content-between align-items-center">
+                                            <div class="d-flex justify-content-between align-items-center gap-2">
                                                 {% if order.paid %}
                                                     <span class="badge bg-success rounded-0 px-2 py-1 fw-normal" style="letter-spacing: 1px;">Plătit</span>
                                                 {% else %}
@@ -74,11 +126,10 @@
                                     <tr class="collapse border-bottom" id="orderItems{{ order.id }}">
                                         <td colspan="4" class="p-0 border-0">
                                             <div class="bg-light p-4">
-                                                <h6 class="fw-bold text-uppercase mb-3 text-muted" style="letter-spacing: 1px; font-size: 0.8rem;">Produse în Comanda #{{ order.id }}</h6>
+                                                <h3 class="h6 fw-bold text-uppercase mb-3 text-muted" style="letter-spacing: 1px; font-size: 0.8rem;">Produse în Comanda #{{ order.id }}</h3>
 
                                                 {% for item in order.orderitem_set.all %}
                                                 <div class="d-flex mb-3 {% if not forloop.last %}border-bottom pb-3{% endif %}">
-
                                                     {% if item.product.get_image_url %}
                                                         <img src="{{ item.product.get_image_url }}" alt="{{ item.product.brand }}" class="img-fluid rounded-3 me-3 border" style="width: 70px; height: 70px; object-fit: contain; background: #fff;">
                                                     {% else %}
@@ -88,21 +139,19 @@
                                                     <div>
                                                         <strong>{{ item.product.brand }}</strong> <span class="text-muted small">(Cantitate: {{ item.quantity }})</span>
 
-                                                        {% if item.pd %}
+                                                        {% if item.decrypted_rx %}
                                                         <div class="mt-2 p-3 rounded-2 shadow-sm" style="background-color: #fff; font-size: 0.75rem; border: 1px solid #dee2e6;">
                                                             <strong class="text-uppercase mb-1 d-block" style="letter-spacing: 0.5px; color: #333;">Lentile cu Rețetă</strong>
                                                             <span class="text-muted">
-                                                                <strong>OD (Drept):</strong> SPH {{ item.od_sph|default:"0.00" }} | CYL {{ item.od_cyl|default:"0.00" }} | AXIS {{ item.od_axis|default:"0" }}<br>
-                                                                <strong>OS (Stâng):</strong> SPH {{ item.os_sph|default:"0.00" }} | CYL {{ item.os_cyl|default:"0.00" }} | AXIS {{ item.os_axis|default:"0" }}<br>
-                                                                <strong class="text-dark">PD:</strong> {{ item.pd }}mm
+                                                                <strong>OD (Drept):</strong> SPH {{ item.decrypted_rx.od_sph|default:"0.00" }} | CYL {{ item.decrypted_rx.od_cyl|default:"0.00" }} | AXIS {{ item.decrypted_rx.od_axis|default:"0" }}<br>
+                                                                <strong>OS (Stâng):</strong> SPH {{ item.decrypted_rx.os_sph|default:"0.00" }} | CYL {{ item.decrypted_rx.os_cyl|default:"0.00" }} | AXIS {{ item.decrypted_rx.os_axis|default:"0" }}<br>
+                                                                <strong class="text-dark">PD:</strong> {{ item.decrypted_rx.pd }}mm
                                                             </span>
                                                         </div>
                                                         {% endif %}
                                                     </div>
-
                                                 </div>
                                                 {% endfor %}
-
                                             </div>
                                         </td>
                                     </tr>
@@ -116,9 +165,6 @@
                             <a href="{% url 'shop' %}" class="btn btn-outline-dark rounded-0 px-4 text-uppercase" style="letter-spacing: 1px; font-size: 0.8rem;">Începe Cumpărăturile</a>
                         </div>
                     {% endif %}
-                </div>
-            </div>
-                    
                 </div>
             </div>
 

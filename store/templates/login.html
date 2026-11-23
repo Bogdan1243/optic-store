@@ -14,13 +14,13 @@
                     {% csrf_token %}
                     
                     <div class="mb-4">
-                        <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">Nume utilizator</label>
-                        <input type="text" class="form-control rounded-0 py-3 px-3" name="username" placeholder="Introdu numele de utilizator" required style="background-color: #fafafa; border: 1px solid #e5e5e5;">
+                        <label for="login_username" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">Nume utilizator</label>
+                        <input id="login_username" type="text" class="form-control rounded-0 py-3 px-3" name="username" placeholder="Introdu numele de utilizator" required autocomplete="username" style="background-color: #fafafa; border: 1px solid #e5e5e5;">
                     </div>
                     
                     <div class="mb-4">
-                        <label class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">Parolă</label>
-                        <input type="password" class="form-control rounded-0 py-3 px-3" name="password" placeholder="Introdu parola" required style="background-color: #fafafa; border: 1px solid #e5e5e5;">
+                        <label for="login_password" class="small text-uppercase fw-bold mb-2 d-block" style="letter-spacing: 1px;">Parolă</label>
+                        <input id="login_password" type="password" class="form-control rounded-0 py-3 px-3" name="password" placeholder="Introdu parola" required autocomplete="current-password" style="background-color: #fafafa; border: 1px solid #e5e5e5;">
                     </div>
 
                     <button type="submit" class="btn btn-premium w-100 py-3 mb-3">Autentificare</button>

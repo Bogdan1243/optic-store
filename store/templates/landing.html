@@ -32,8 +32,8 @@
                 <img src="{% static 'images/RX6489_J_ST__40x30.jpg' %}" class="card-img opacity-50" alt="Ochelari de Vedere" style="height: 420px; object-fit: cover;">
                 <div class="card-img-overlay d-flex flex-column justify-content-center align-items-center text-center p-4">
                     <h3 class="premium-heading display-5 text-white mb-2">Ochelari de Vedere</h3>
-                    <p class="card-text text-white-50 small text-uppercase mb-4" style="letter-spacing: 1.5px;">Lentile de vedere personalizate perfect pentru tine</p>
-                    <a href="{% url 'category' 'OPT' %}" class="btn btn-outline-light rounded-0 px-4 py-2 small text-uppercase" style="letter-spacing: 2px;">Explorează Colecția</a>
+                    <p class="card-text text-white-50 small text-uppercase mb-4" style="letter-spacing: 1.5px;">{% if prescription_enabled %}Lentile de vedere personalizate perfect pentru tine{% else %}Rame premium de vedere pentru orice fizionomie{% endif %}</p>
+                    <a href="{% url 'category' 'OPT' %}" class="btn btn-outline-light rounded-0 px-4 py-2 small text-uppercase" style="letter-spacing: 2px;">Explorează Ochelarii de Vedere</a>
                 </div>
             </div>
         </div>
@@ -43,7 +43,7 @@
                 <div class="card-img-overlay d-flex flex-column justify-content-center align-items-center text-center p-4">
                     <h3 class="premium-heading display-5 text-white mb-2">Ochelari de Soare</h3>
                     <p class="card-text text-white-50 small text-uppercase mb-4" style="letter-spacing: 1.5px;">Protecție UV maximă îmbinată cu design de lux</p>
-                    <a href="{% url 'category' 'SUN' %}" class="btn btn-outline-light rounded-0 px-4 py-2 small text-uppercase" style="letter-spacing: 2px;">Explorează Colecția</a>
+                    <a href="{% url 'category' 'SUN' %}" class="btn btn-outline-light rounded-0 px-4 py-2 small text-uppercase" style="letter-spacing: 2px;">Explorează Ochelarii de Soare</a>
                 </div>
             </div>
         </div>
@@ -60,11 +60,11 @@
                 <div class="card h-100 border-0 shadow-sm rounded-0">
                     <img src="{% static 'images/Clinica_Imagister.jpeg' %}" class="card-img-top rounded-0" alt="Satu Mare Store" style="height: 350px; object-fit: cover;">
                     <div class="card-body p-4 text-center">
-                        <h5 class="premium-heading fs-4 mb-2">Satu Mare</h5>
-                        <p class="text-muted small mb-2">Strada Strada Avram Iancu 34<br>Satu Mare, SM</p>
-                        <p class="small mb-4 text-muted"><strong>Program:</strong> Luni-Sâmbătă: 09:00 - 22:00</p>
-                        <a href="https://maps.app.goo.gl/LsFC7PdjHJ6Xwozz5" target="_blank" class="btn btn-outline-dark w-100 rounded-0 small text-uppercase" style="letter-spacing: 1.5px;">
-                            📍 Indicații Traseu
+                        <h3 class="premium-heading fs-4 mb-2">Satu Mare</h3>
+                        <p class="text-muted small mb-2">{{ company_info.registered_address }}</p>
+                        <p class="small mb-4 text-muted"><strong>Program:</strong> {{ company_info.schedule }}</p>
+                        <a href="https://maps.app.goo.gl/LsFC7PdjHJ6Xwozz5" target="_blank" rel="noopener noreferrer" class="btn btn-outline-dark w-100 rounded-0 small text-uppercase" style="letter-spacing: 1.5px;">
+                            Indicații Traseu
                         </a>
                     </div>
                 </div>

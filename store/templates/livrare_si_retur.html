@@ -127,8 +127,8 @@
                         <div class="p-3 bg-light h-100">
                             <div class="small text-uppercase fw-bold text-dark mb-1" style="letter-spacing: 1px;">Suport Clienți</div>
                             <div class="small text-muted">
-                                <a href="mailto:clinica.imagister@gmail.com" class="text-dark fw-semibold text-decoration-underline">clinica.imagister@gmail.com</a><br>
-                                +40 771 692 975
+                                <a href="mailto:{{ company_info.email }}" class="text-dark fw-semibold text-decoration-underline">{{ company_info.email }}</a><br>
+                                {{ company_info.phone }}
                             </div>
                         </div>
                     </div>
@@ -171,6 +171,7 @@
                 </ul>
             </div>
 
+            {% if prescription_enabled %}
             <!-- 3. Excepții de la dreptul de retur -->
             <div class="policy-card">
                 <div class="d-flex align-items-center mb-3">
@@ -183,14 +184,29 @@
 
                 <div class="policy-exception-box">
                     <p class="mb-2" style="line-height: 1.75;">
-                        <strong>Ochelarii de vedere cu lentile cu prescripție:</strong> Conform O.U.G. 34/2014 (art. 16, lit. c), produsele confecționate după specificațiile prezentate de consumator sau personalizate în mod clar sunt exceptate de la dreptul de retragere. Astfel, lentilele cu dioptrii tăiate și montate special pentru dumneavoastră nu pot fi returnate.
+                        <strong>1. Ochelarii cu lentile personalizate pe rețetă (Cazul B):</strong> Conform O.U.G. 34/2014 (art. 16, lit. c), produsele confecționate după specificațiile prezentate de consumator sau personalizate în mod clar sunt exceptate de la dreptul de retragere. Lentilele cu dioptrii tăiate și montate special conform prescripției dumneavoastră nu pot fi returnate.
+                    </p>
+                    <p class="mb-0" style="line-height: 1.75;">
+                        <strong>2. Lentile de contact sigilate (dacă sunt comercializate):</strong> Conform art. 16 lit. e) din O.U.G. 34/2014, produsele sigilate care nu pot fi returnate din motive de protecție a sănătății sau din motive de igienă nu pot fi returnate dacă au fost desigilate de consumator după livrare.
                     </p>
                 </div>
 
                 <div class="policy-note">
-                    <strong>Notă:</strong> Dacă ați comandat doar rama (cu lentile din plastic demonstrative, fără dioptrii), aceasta poate fi returnată.
+                    <strong>Notă privind ramele:</strong> Dacă ați comandat doar rama (fără lentile cu prescripție) sau dacă rama standard se poate separa de lentilele personalizate, rama rămâne returnabilă în termenul legal de 14 zile calendaristice (costul lentilelor personalizate și al montajului rămânând nerambursabile).
                 </div>
             </div>
+            {% else %}
+            <!-- 3. Aplicabilitatea dreptului de retur -->
+            <div class="policy-card">
+                <div class="d-flex align-items-center mb-3">
+                    <span class="policy-number">3</span>
+                    <h2 class="policy-section-title">Produse eligibile pentru retur</h2>
+                </div>
+                <p class="mb-0" style="line-height: 1.8;">
+                    Toate produsele comercializate în magazinul online (ochelari de soare și rame pentru ochelari fără dioptrii) beneficiază de dreptul legal de retragere în termen de 14 zile calendaristice, în condițiile de mai sus.
+                </p>
+            </div>
+            {% endif %}
 
 
 
@@ -206,7 +222,7 @@
                         <div class="p-3 border h-100 bg-light">
                             <span class="step-badge">Pasul 1 • Notificarea</span>
                             <p class="small mb-0" style="line-height: 1.75;">
-                                Trimiteți un e-mail la adresa <a href="mailto:clinica.imagister@gmail.com" class="fw-bold text-dark text-decoration-underline">clinica.imagister@gmail.com</a> sau completați direct <a href="#formular-retur" class="fw-bold text-dark text-decoration-underline">Formularul de Retur</a> (sau accesați <a href="{% url 'formular_retur' %}" class="fw-bold text-dark text-decoration-underline">pagina dedicată formularului</a>), menționând numărul comenzii, numele dvs. și produsele pe care doriți să le returnați.
+                                Trimiteți un e-mail la adresa <a href="mailto:{{ company_info.email }}" class="fw-bold text-dark text-decoration-underline">{{ company_info.email }}</a> sau completați direct <a href="#formular-retur" class="fw-bold text-dark text-decoration-underline">Formularul de Retur</a> (sau accesați <a href="{% url 'formular_retur' %}" class="fw-bold text-dark text-decoration-underline">pagina dedicată formularului</a>), menționând numărul comenzii, numele dvs. și produsele pe care doriți să le returnați.
                             </p>
                         </div>
                     </div>
@@ -224,7 +240,8 @@
                         <div class="p-3 border h-100 bg-light">
                             <span class="step-badge">Pasul 3 • Expedierea</span>
                             <p class="small mb-0" style="line-height: 1.75;">
-                                Trimiteți coletul la adresa: <strong>Piața 25 Octombrie Nr.16, Satu Mare, România, 440006 <br/> +40 771 692 975</strong>.
+                                Trimiteți coletul la adresa: <strong>{{ company_info.showroom_address }}</strong><br>
+                                Tel: {{ company_info.phone }}
                             </p>
                         </div>
                     </div>
@@ -252,13 +269,13 @@
                     <h2 class="policy-section-title">Procesul de rambursare a sumei</h2>
                 </div>
                 <p class="mb-3" style="line-height: 1.8;">
-                    După recepționarea coletului în depozitul nostru și verificarea stării produselor, vă vom trimite un e-mail de confirmare privind aprobarea sau respingerea returului.
+                    Conform art. 13 din O.U.G. nr. 34/2014, vom rambursa toate sumele primite drept plată din partea dumneavoastră, <strong>inclusiv costurile livrării standard inițiale</strong> (dacă au fost percepute), fără întârzieri nejustificate și, în orice caz, în <strong>maximum 14 zile calendaristice de la data la care suntem informați cu privire la decizia dumneavoastră de retragere</strong>.
                 </p>
                 <p class="mb-3" style="line-height: 1.8;">
-                    Dacă returul este aprobat, contravaloarea produselor va fi rambursată în termen de <strong>maxim 14 zile calendaristice</strong> de la aprobare.
+                    Putem amâna rambursarea până la data recepționării produselor care au făcut obiectul vânzării sau până la momentul primirii unei dovezi din partea dumneavoastră că acestea au fost trimise, luându-se în considerare data cea mai apropiată.
                 </p>
                 <p class="mb-0" style="line-height: 1.8;">
-                    Rambursarea se va face prin transfer bancar în contul IBAN specificat de dumneavoastră în <a href="#formular-retur" class="text-dark fw-bold text-decoration-underline">formularul de retur</a> sau prin restituire automată pe cardul utilizat pentru plata comenzii inițiale. <strong>Nu se fac rambursări în numerar.</strong>
+                    Rambursarea se va face prin aceeași modalitate de plată folosită la tranzacția inițială (restituire pe card prin procesatorul Banca Transilvania — BT iPay) sau prin transfer bancar în contul IBAN indicat în <a href="#formular-retur" class="text-dark fw-bold text-decoration-underline">formularul de retur</a>. <strong>Nu se fac rambursări în numerar.</strong>
                 </p>
             </div>
 
@@ -278,9 +295,12 @@
                 <div class="text-center mb-4 pb-2 border-bottom">
                     <span class="text-uppercase small fw-bold text-muted d-block mb-1" style="letter-spacing: 2px;">Notificare Online</span>
                     <h2 class="premium-heading display-6 fw-bold mb-2">Formular de Retur</h2>
-                    <p class="text-muted small mb-0">
+                    <p class="text-muted small mb-2">
                         Completați câmpurile de mai jos pentru a înregistra solicitarea de retur în termenul legal de 14 zile calendaristice.
                     </p>
+                    <a href="{% url 'download_withdrawal_form' %}" class="btn btn-sm btn-outline-dark rounded-0 text-uppercase" style="letter-spacing: 1px;">
+                        Descarcă Formular-tip de Retragere (Anexa OUG 34/2014)
+                    </a>
                 </div>
 
                 {% include 'partials/return_form_fields.html' %}

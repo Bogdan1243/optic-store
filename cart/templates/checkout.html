@@ -4,7 +4,7 @@
 <style>
     .checkout-input {
         border: none;
-        border-bottom: 1px solid #ddd;
+        border-bottom: 1px solid #999;
         border-radius: 0;
         padding-left: 0;
         background: transparent !important;
@@ -20,55 +20,108 @@
 <div class="container-fluid px-4 px-xl-5 py-5 mt-4" style="min-height: 70vh;">
     <div class="text-center mb-5">
         <h1 class="premium-heading display-4 mb-2">Finalizare Comandă</h1>
-        <p class="text-muted small text-uppercase" style="letter-spacing: 2px;">Informații de Livrare și Facturare</p>
+        <p class="text-muted small text-uppercase" style="letter-spacing: 2px;">
+            {% if user.is_authenticated %}Comandă din contul tău{% else %}Comandă rapidă fără cont (Guest Checkout){% endif %}
+        </p>
     </div>
 
-    <div class="row justify-content-center">
+    <div class="row g-5 justify-content-center">
         <div class="col-lg-6">
-            <div class="border p-5">
+            <div class="border p-4 p-md-5 bg-white">
                 <form method="POST" action="{% url 'process_order' %}">
                     {% csrf_token %}
 
-                    <div class="mb-5">
-                        <h6 class="text-uppercase small fw-bold mb-4" style="letter-spacing: 2px; font-size: 0.75rem;">Date de Contact</h6>
+                    <div class="mb-4">
+                        <h2 class="h6 text-uppercase small fw-bold mb-4" style="letter-spacing: 2px; font-size: 0.75rem;">Date de Contact și Facturare</h2>
                         <div class="mb-4">
-                            <label class="small text-muted text-uppercase d-block mb-2" style="letter-spacing: 1px; font-size: 0.65rem;">Nume Complet</label>
-                            <input type="text" class="form-control checkout-input" name="full_name" required
+                            <label for="checkout_full_name" class="small text-muted text-uppercase d-block mb-2" style="letter-spacing: 1px; font-size: 0.7rem;">
+                                Nume Complet <span class="text-danger">*</span>
+                            </label>
+                            <input id="checkout_full_name" type="text" class="form-control checkout-input" name="full_name" required autocomplete="name"
                                    value="{% if user.is_authenticated %}{{ user.first_name }} {{ user.last_name }}{% endif %}">
                         </div>
 
                         <div class="mb-4">
-                            <label class="small text-muted text-uppercase d-block mb-2" style="letter-spacing: 1px; font-size: 0.65rem;">Adresă Email</label>
-                            <input type="email" class="form-control checkout-input" name="email" required
+                            <label for="checkout_email" class="small text-muted text-uppercase d-block mb-2" style="letter-spacing: 1px; font-size: 0.7rem;">
+                                Adresă Email <span class="text-danger">*</span>
+                            </label>
+                            <input id="checkout_email" type="email" class="form-control checkout-input" name="email" required autocomplete="email"
                                    value="{% if user.is_authenticated %}{{ user.email }}{% endif %}">
                         </div>
                     </div>
 
-                    <div class="mb-5">
-                        <h6 class="text-uppercase small fw-bold mb-4" style="letter-spacing: 2px; font-size: 0.75rem;">Adresă de Livrare</h6>
+                    <div class="mb-4">
+                        <h2 class="h6 text-uppercase small fw-bold mb-4" style="letter-spacing: 2px; font-size: 0.75rem;">Adresă de Livrare</h2>
                         <div class="mb-4">
-                            <label class="small text-muted text-uppercase d-block mb-2" style="letter-spacing: 1px; font-size: 0.65rem;">Detalii Adresă</label>
-                            <textarea class="form-control checkout-input" name="shipping_address" rows="3" required placeholder="Stradă, Număr, Oraș, Județ, Cod Poștal"></textarea>
+                            <label for="checkout_shipping_address" class="small text-muted text-uppercase d-block mb-2" style="letter-spacing: 1px; font-size: 0.7rem;">
+                                Detalii Adresă (Stradă, Număr, Oraș, Județ, Cod Poștal, Telefon curier) <span class="text-danger">*</span>
+                            </label>
+                            <textarea id="checkout_shipping_address" class="form-control checkout-input" name="shipping_address" rows="3" required autocomplete="street-address" placeholder="Stradă, Număr, Oraș, Județ, Cod Poștal"></textarea>
                         </div>
                     </div>
 
-                    <div class="border-top pt-4 mt-5">
-                        <div class="d-flex justify-content-between align-items-end mb-5">
-                            <h6 class="text-uppercase small fw-bold mb-0" style="letter-spacing: 2px;">Total Comandă</h6>
-                            <h4 class="mb-0">{{ totals }} RON</h4>
+                    {% if has_rx %}
+                    <div class="alert alert-warning rounded-0 small mb-4" role="note">
+                        <strong>Atenție — produse personalizate (Art. 16 lit. c OUG 34/2014):</strong>
+                        Lentilele cu dioptrii executate conform prescripției dumneavoastră nu pot fi returnate după plasarea comenzii; rama standard rămâne returnabilă în condițiile politicii de retur.
+                    </div>
+                    {% endif %}
+
+                    <div class="border-top pt-4 mt-4">
+                        <div class="d-flex justify-content-between mb-2 small text-muted">
+                            <span>Subtotal produse</span>
+                            <span>{{ totals }} RON</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-3 small text-muted">
+                            <span>Cost livrare ({{ company_info.courier_name|default:"curier rapid" }})</span>
+                            <span>{% if shipping_cost > 0 %}{{ shipping_cost }} RON{% else %}Gratuită{% endif %}</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-end mb-4">
+                            <h3 class="h6 text-uppercase small fw-bold mb-0" style="letter-spacing: 2px;">Total de Plată (preț final)</h3>
+                            <div class="fs-4 fw-semibold mb-0">{{ grand_total }} RON</div>
                         </div>
 
                         <button type="submit" class="btn btn-premium w-100 py-3">
-                            Plasează Comanda
+                            Comandă cu obligație de plată
                         </button>
                     </div>
 
-                    <div class="text-center mt-4">
-                        <p class="text-muted small mb-0" style="font-size: 0.65rem; letter-spacing: 1px; text-transform: uppercase;">
-                            Tranzacție securizată și criptată
+                    <div class="mt-4 small text-muted" style="line-height: 1.6;">
+                        <p class="mb-2">
+                            Datele furnizate sunt prelucrate în temeiul executării contractului de vânzare (art. 6 alin. 1 lit. b GDPR), conform
+                            <a href="{% url 'privacy_policy' %}" class="text-dark text-decoration-underline">Politicii de Confidențialitate</a>.
+                            Prin plasarea comenzii confirmați consultarea
+                            <a href="{% url 'terms_conditions' %}" class="text-dark text-decoration-underline">Termenilor și Condițiilor</a>
+                            și a <a href="{% url 'livrare_si_retur' %}" class="text-dark text-decoration-underline">Politicii de Livrare și Retur (14 zile)</a>.
+                        </p>
+                        <p class="text-center mb-0 text-uppercase" style="font-size: 0.68rem; letter-spacing: 1px;">
+                            Plată securizată cu cardul (3D Secure / PCI DSS) prin Banca Transilvania (BT iPay) • Livrare estimată: 3–5 zile lucrătoare
                         </p>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="border p-4 bg-white">
+                <h2 class="h6 text-uppercase small fw-bold mb-3" style="letter-spacing: 2px;">Produse în Comandă</h2>
+                {% for product in cart_products %}
+                <div class="d-flex justify-content-between py-2 border-bottom small">
+                    <div>
+                        <div class="fw-bold">{{ product.brand }}</div>
+                        <div class="text-muted">{{ product.color }}</div>
+                    </div>
+                    <div class="fw-semibold text-end">{{ product.price }} RON</div>
+                </div>
+                {% endfor %}
+                <div class="d-flex justify-content-between pt-3 small">
+                    <span class="text-muted">Livrare</span>
+                    <span class="fw-semibold">{% if shipping_cost > 0 %}{{ shipping_cost }} RON{% else %}Gratuită{% endif %}</span>
+                </div>
+                <div class="d-flex justify-content-between pt-2 fw-bold">
+                    <span>Total (preț final)</span>
+                    <span>{{ grand_total }} RON</span>
+                </div>
             </div>
         </div>
     </div>

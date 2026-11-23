@@ -1,33 +1,27 @@
-<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
-    <h2 style="color: #0d6efd;">Îți mulțumim pentru comandă, {{ order.full_name }}! 🕶️</h2>
-    <p>Am primit comanda ta <strong>#{{ order.id }}</strong> și pregătim produsele pentru expediere.</p>
+<div style="font-family: Arial, sans-serif; max-width: 640px; margin: 0 auto; color: #222; line-height: 1.6;">
+    <h2 style="color: #111; margin-bottom: 8px;">Îți mulțumim pentru comandă, {{ order.full_name }}!</h2>
+    <p>Confirmăm înregistrarea și plata comenzii <strong>#{{ order.id }}</strong> din data de {{ order.date_ordered|date:"d.m.Y H:i" }}.</p>
 
     <hr style="border: none; border-top: 1px solid #ddd; margin: 20px 0;">
 
-    <h3>Sumar Comandă</h3>
+    <h3 style="margin-bottom: 12px;">Sumar Comandă</h3>
     <table style="width: 100%; border-collapse: collapse;">
         {% for item in order_items %}
         <tr>
             <td style="padding: 10px 0; border-bottom: 1px solid #eee; width: 80px; vertical-align: top;">
                 {% if item.product.get_image_url %}
-                <img src="{{ domain }}{{ item.product.get_image_url }}" alt="{{ item.product.brand }}" style="width: 70px; height: auto; border-radius: 5px;">
+                <img src="{{ item.product.get_image_url }}" alt="{{ item.product.brand }}" style="width: 70px; height: auto; border-radius: 4px;">
                 {% endif %}
             </td>
-
             <td style="padding: 10px; border-bottom: 1px solid #eee; vertical-align: top;">
-                <strong>{{ item.product.brand }}</strong><br>
-                <span style="color: #777;">Cantitate: {{ item.quantity }}</span>
-
-                {% if item.pd %}
-                <div style="background-color: #f8f9fa; padding: 15px; border-radius: 8px; margin-top: 10px; font-size: 12px; color: #6c757d;">
-                    <strong style="text-transform: uppercase; color: #212529; letter-spacing: 1px;">Lentile cu Rețetă / Dioptrii</strong><br><br>
-                    <strong>OD (Drept):</strong> SPH {{ item.od_sph|default:"0.00" }} | CYL {{ item.od_cyl|default:"0.00" }} | AXIS {{ item.od_axis|default:"0" }}<br>
-                    <strong>OS (Stâng):</strong> SPH {{ item.os_sph|default:"0.00" }} | CYL {{ item.os_cyl|default:"0.00" }} | AXIS {{ item.os_axis|default:"0" }}<br>
-                    <strong style="display: inline-block; margin-top: 5px;">PD:</strong> {{ item.pd }}mm
+                <strong>{{ item.product.brand }}</strong> — {{ item.product.color }}<br>
+                <span style="color: #666; font-size: 13px;">Cantitate: {{ item.quantity }}</span>
+                {% if item.has_rx %}
+                <div style="background-color: #f8f9fa; padding: 10px; border-left: 3px solid #111; margin-top: 8px; font-size: 12px; color: #444;">
+                    <strong>Lentile personalizate cu prescripție:</strong> Datele de dioptrii au fost înregistrate securizat și criptat în comanda dvs. (disponibile în contul dvs. de client, dacă ați comandat autentificat).
                 </div>
                 {% endif %}
             </td>
-
             <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: right; font-weight: bold; vertical-align: top;">
                 {{ item.price }} RON
             </td>
@@ -35,13 +29,28 @@
         {% endfor %}
     </table>
 
-    <div style="background-color: #f8f9fa; padding: 15px; margin-top: 20px; border-radius: 5px;">
-        <p style="margin: 0 0 10px 0;"><strong>Total Plătit:</strong> <span style="font-size: 1.2em; color: #198754;">{{ order.amount_paid }} RON</span></p>
-        <p style="margin: 0;"><strong>Adresă de Livrare:</strong><br> {{ order.shipping_address }}</p>
+    <div style="background-color: #f8f9fa; padding: 16px; margin-top: 20px; border: 1px solid #e9ecef;">
+        <p style="margin: 0 0 6px 0;"><strong>Cost livrare:</strong> {% if order.shipping_cost > 0 %}{{ order.shipping_cost }} RON{% else %}Gratuită{% endif %}</p>
+        <p style="margin: 0 0 10px 0;"><strong>Total plătit (TVA inclus):</strong> <span style="font-size: 1.15em; color: #198754;">{{ order.amount_paid }} RON</span></p>
+        <p style="margin: 0;"><strong>Adresă de livrare:</strong><br>{{ order.shipping_address }}</p>
     </div>
 
-    <p style="text-align: center; margin-top: 30px; font-size: 0.9em; color: #888;">
-        Îți mulțumim că ai ales Imagister! <br>
-        <a href="{{ domain }}" style="color: #0d6efd; text-decoration: none;">Vizitează magazinul nostru</a>
-    </p>
+    <div style="margin-top: 22px; padding: 16px; border: 1px solid #e5e5e5; font-size: 13px; color: #444;">
+        <h4 style="margin: 0 0 8px 0; color: #111;">Informații contractuale și dreptul de retragere (OUG 34/2014)</h4>
+        <p style="margin: 0 0 8px 0;">
+            Aveți dreptul să vă retrageți din prezentul contract în termen de <strong>14 zile calendaristice</strong> de la primirea produselor, fără a preciza motivele{% if has_rx %} (cu excepția lentilelor personalizate cu dioptrii){% endif %}. Costul direct al returnării produselor este suportat de client, cu excepția produselor defecte sau greșit livrate. Rambursarea sumelor (inclusiv costul livrării standard inițiale) se efectuează în maximum 14 zile de la notificarea retragerii.
+        </p>
+        <p style="margin: 0;">
+            <a href="{{ domain }}/termeni-si-conditii/" style="color: #111;">Termeni și Condiții</a> •
+            <a href="{{ domain }}/livrare-si-retur/" style="color: #111;">Politica de Retur</a> •
+            <a href="{{ domain }}/formular-retur/" style="color: #111;">Formular de Retur Online</a> •
+            <a href="{{ domain }}/politica-de-confidentialitate/" style="color: #111;">Politica de Confidențialitate</a>
+        </p>
+    </div>
+
+    <div style="margin-top: 20px; font-size: 12px; color: #777; text-align: center;">
+        <strong>{{ company_info.legal_name|default:"SC Ochi Căprui SRL" }}</strong> • CUI: {{ company_info.cui|default:"RO39622173" }} • Reg. Com.: {{ company_info.reg_com|default:"J2018000665305" }}<br>
+        Sediu social: {{ company_info.registered_address }}<br>
+        Contact: {{ company_info.email|default:"contact@myimagister.ro" }} • Tel: {{ company_info.phone|default:"+40 771 692 975" }}
+    </div>
 </div>

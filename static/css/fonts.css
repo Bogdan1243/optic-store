@@ -1,0 +1,18 @@
+/* Self-hosted fonts configuration (zero external requests to fonts.googleapis.com).
+   Place optional .woff2 font files in static/fonts/ if custom webfonts are desired;
+   system UI and Georgia serif fallbacks are always active without external network calls. */
+@font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 300 600;
+    font-display: swap;
+    src: local('Inter'), local('Inter Regular');
+}
+
+@font-face {
+    font-family: 'Playfair Display';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: local('Playfair Display Bold'), local('Playfair Display');
+}

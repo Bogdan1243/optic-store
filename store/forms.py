@@ -1,5 +1,5 @@
 from django import forms
-from .models import Review, ReturnRequest
+from .models import Review, ReturnRequest, ContactMessage
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm
 
@@ -8,8 +8,8 @@ class ReviewForm(forms.ModelForm):
         model = Review
         fields = ['rating', 'comment']
         widgets = {
-            'rating': forms.Select(choices=[(i, f'{i} Stars') for i in range(1, 6)], attrs={'class': 'form-select'}),
-            'comment': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Write your review here...'})
+            'rating': forms.Select(choices=[(i, f'{i} Stele') for i in range(1, 6)], attrs={'class': 'form-select'}),
+            'comment': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Scrie recenzia ta aici...'})
         }
 class CustomRegisterForm(UserCreationForm):
     first_name = forms.CharField(max_length=30, required=True)
@@ -37,9 +37,9 @@ class CustomRegisterForm(UserCreationForm):
 class ReturnRequestForm(forms.ModelForm):
     accept_conditions = forms.BooleanField(
         required=True,
-        label="Confirm că produsele sunt în stare impecabilă, în ambalajul original complet și nu fac parte din excepțiile de la dreptul de retur (ex. lentile cu dioptrii personalizate, produse desigilate).",
+        label="Confirm că am luat cunoștință de condițiile de retur și de excepțiile legale (lentile cu dioptrii personalizate, produse desigilate din motive de igienă).",
         error_messages={
-            'required': 'Trebuie să confirmați îndeplinirea condițiilor de retur pentru a trimite formularul.'
+            'required': 'Trebuie să confirmați luarea la cunoștință a condițiilor de retur.'
         }
     )
 
@@ -120,3 +120,64 @@ class ReturnRequestForm(forms.ModelForm):
             self.add_error('iban', 'Vă rugăm să introduceți contul IBAN pentru rambursarea prin transfer bancar.')
 
         return cleaned_data
+
+
+class ContactForm(forms.ModelForm):
+    website = forms.CharField(required=False, widget=forms.HiddenInput())
+
+    class Meta:
+        model = ContactMessage
+        fields = ['name', 'email', 'message']
+        widgets = {
+            'name': forms.TextInput(attrs={
+                'class': 'form-control rounded-0 py-3 px-3',
+                'placeholder': 'Ion Popescu',
+                'id': 'contact_name',
+                'style': 'background-color: #fafafa; border: 1px solid #e5e5e5;',
+            }),
+            'email': forms.EmailInput(attrs={
+                'class': 'form-control rounded-0 py-3 px-3',
+                'placeholder': 'ion@example.com',
+                'id': 'contact_email',
+                'style': 'background-color: #fafafa; border: 1px solid #e5e5e5;',
+            }),
+            'message': forms.Textarea(attrs={
+                'class': 'form-control rounded-0 py-3 px-3',
+                'rows': 4,
+                'id': 'contact_message',
+                'style': 'background-color: #fafafa; border: 1px solid #e5e5e5;',
+            }),
+        }
+
+    def clean_website(self):
+        val = (self.cleaned_data.get('website') or '').strip()
+        if val:
+            raise forms.ValidationError("Spam detectat.")
+        return val
+
+
+class ProfileUpdateForm(forms.ModelForm):
+    first_name = forms.CharField(max_length=30, required=True, label="Prenume")
+    last_name = forms.CharField(max_length=30, required=True, label="Nume")
+    email = forms.EmailField(max_length=254, required=True, label="Adresă Email")
+
+    class Meta:
+        model = User
+        fields = ('first_name', 'last_name', 'email')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name, field in self.fields.items():
+            field.widget.attrs.update({
+                'class': 'form-control rounded-0 py-2 px-3',
+                'id': f'profile_{name}',
+            })
+
+    def clean_email(self):
+        email = self.cleaned_data.get('email')
+        qs = User.objects.filter(email__iexact=email)
+        if self.instance and self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise forms.ValidationError("Un alt cont folosește deja această adresă de email.")
+        return email
