@@ -1,20 +1,30 @@
 from decimal import Decimal
 from django.conf import settings
-from .models import Product
+from django.core.cache import cache
+from .models import NAV_BRANDS_CACHE_KEY, Product
 
 
 def nav_brands(request):
     """Brands available per category (only products with images), used by the navbar mega-menu."""
-    rows = (
-        Product.objects.with_images()
-        .values_list('category', 'brand')
-        .distinct()
-        .order_by('brand')
-    )
-    brands = {'OPT': [], 'SUN': []}
-    for category, brand in rows:
-        if category in brands and brand and brand not in brands[category]:
-            brands[category].append(brand)
+    cached_brands = cache.get(NAV_BRANDS_CACHE_KEY)
+    if cached_brands is None:
+        rows = (
+            Product.objects.with_images()
+            .values_list('category', 'brand')
+            .distinct()
+            .order_by('brand')
+        )
+        brands = {'OPT': [], 'SUN': []}
+        for category, brand in rows:
+            if category in brands and brand and brand not in brands[category]:
+                brands[category].append(brand)
+        cached_brands = {
+            'OPT': brands['OPT'],
+            'SUN': brands['SUN'],
+            'ALL': sorted(set(brands['OPT']) | set(brands['SUN'])),
+        }
+        cache.set(NAV_BRANDS_CACHE_KEY, cached_brands, timeout=300)
+
     fav_raw = request.session.get('favourites', []) if hasattr(request, 'session') else []
     favourite_ids = []
     for pid in fav_raw:
@@ -24,9 +34,9 @@ def nav_brands(request):
             pass
 
     return {
-        'nav_opt_brands': brands['OPT'],
-        'nav_sun_brands': brands['SUN'],
-        'nav_all_brands': sorted(set(brands['OPT']) | set(brands['SUN'])),
+        'nav_opt_brands': list(cached_brands['OPT']),
+        'nav_sun_brands': list(cached_brands['SUN']),
+        'nav_all_brands': list(cached_brands['ALL']),
         'favourite_ids': favourite_ids,
         'favourites_count': len(favourite_ids),
     }

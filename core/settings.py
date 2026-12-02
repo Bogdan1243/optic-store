@@ -257,6 +257,8 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 # Admin notification email (used instead of hardcoded addresses)
 
 ADMIN_NOTIFICATION_EMAIL = os.getenv('ADMIN_NOTIFICATION_EMAIL', 'admin@example.com')
+# Keep /healthz/ exempt from SSL redirect for internal or uptime health probes
+SECURE_REDIRECT_EXEMPT = [r'^healthz/$']
 if not DEBUG:
     # HTTPS enforcement
     SECURE_SSL_REDIRECT = True

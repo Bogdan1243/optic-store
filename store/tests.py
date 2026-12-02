@@ -761,3 +761,58 @@ class HiddenProductsWithoutImagesTestCase(TestCase):
         self.assertIn(self.hidden.slug, output)
         self.assertNotIn(self.visible.slug, output)
         self.assertNotIn(self.gallery_only.slug, output)
+
+
+class HealthzAndNavCacheTestCase(TestCase):
+
+    def test_healthz_returns_ok_with_zero_queries(self):
+        with self.assertNumQueries(0):
+            res = self.client.get('/healthz/')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.content, b'ok')
+        self.assertEqual(res.get('Cache-Control'), 'no-store')
+        self.assertNotIn('sessionid', res.cookies)
+
+    @override_settings(SECURE_SSL_REDIRECT=True)
+    def test_healthz_exempt_from_ssl_redirect(self):
+        res = self.client.get('/healthz/')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.content, b'ok')
+
+    def test_nav_brands_is_cached_and_invalidates_on_product_save(self):
+        from django.core.cache import cache
+        from django.test import RequestFactory
+        from store.context_processors import nav_brands
+
+        cache.clear()
+        Product.objects.create(
+            brand='Ray-Ban',
+            model_code='RB3025',
+            color='Auriu',
+            size='M',
+            price=650.00,
+            category='SUN',
+            image='products/rb3025.png',
+        )
+        req = RequestFactory().get('/')
+
+        with self.assertNumQueries(1):
+            first = nav_brands(req)
+        self.assertEqual(first['nav_sun_brands'], ['Ray-Ban'])
+
+        with self.assertNumQueries(0):
+            second = nav_brands(req)
+        self.assertEqual(second['nav_sun_brands'], ['Ray-Ban'])
+
+        # Saving a new product invalidates the cached brand list
+        Product.objects.create(
+            brand='Oakley',
+            model_code='OO9102',
+            color='Negru',
+            size='M',
+            price=700.00,
+            category='SUN',
+            image='products/oo9102.png',
+        )
+        third = nav_brands(req)
+        self.assertEqual(third['nav_sun_brands'], ['Oakley', 'Ray-Ban'])

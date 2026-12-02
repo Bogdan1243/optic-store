@@ -1,4 +1,7 @@
 from django.db import models
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
+from django.core.cache import cache
 from django.utils import timezone
 from django.utils.text import slugify
 from django.urls import reverse
@@ -6,6 +9,8 @@ from datetime import timedelta
 import datetime
 from django.contrib.auth.models import User
 from .crypto import encrypt_rx_value, decrypt_rx_value
+
+NAV_BRANDS_CACHE_KEY = 'nav_brands_by_category_v1'
 
 
 class ProductQuerySet(models.QuerySet):
@@ -504,3 +509,12 @@ class Admin2FAProfile(models.Model):
     def __str__(self):
         state = "activ" if self.enabled else "în așteptare"
         return f"2FA {self.user.username} ({state})"
+
+
+@receiver(post_save, sender=Product)
+@receiver(post_delete, sender=Product)
+@receiver(post_save, sender=ProductImage)
+@receiver(post_delete, sender=ProductImage)
+def invalidate_nav_brands_cache(sender, **kwargs):
+    """Invalidate cached navbar brand lists whenever catalog products or images change."""
+    cache.delete(NAV_BRANDS_CACHE_KEY)
