@@ -285,12 +285,25 @@ class ProductImage(models.Model):
         return f"Gallery Image ({self.id}) for {self.product.brand}"
 
 class Order(models.Model):
+    CUSTOMER_TYPE_CHOICES = [
+        ('PF', 'Persoană Fizică'),
+        ('PJ', 'Persoană Juridică (B2B)'),
+    ]
+
     # Link to a user, but allow it to be empty (null=True) for Guest Checkout & fiscal retention after account deletion
     user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
 
     full_name = models.CharField(max_length=250)
     email = models.EmailField(max_length=250)
+    phone = models.CharField(max_length=50, blank=True, default='', verbose_name="Telefon")
     shipping_address = models.TextField(max_length=15000)
+
+    # B2B / Billing fields (optional for PF, required for PJ)
+    customer_type = models.CharField(max_length=10, choices=CUSTOMER_TYPE_CHOICES, default='PF', verbose_name="Tip client")
+    company_name = models.CharField(max_length=250, blank=True, default='', verbose_name="Denumire firmă")
+    company_cui = models.CharField(max_length=50, blank=True, default='', verbose_name="CUI / CIF")
+    company_reg_com = models.CharField(max_length=50, blank=True, default='', verbose_name="Nr. Reg. Com.")
+    billing_address = models.TextField(max_length=2000, blank=True, default='', verbose_name="Adresă facturare")
 
     # Financials
     shipping_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0)
@@ -302,10 +315,13 @@ class Order(models.Model):
     )
     payment_status = models.CharField(max_length=50, default='PENDING', verbose_name="Status Plată")
 
-    # GDPR Art. 9 (Case B) consent & retention tracking
+    # Legal & GDPR consent / retention tracking
+    terms_accepted = models.BooleanField(default=False, verbose_name="Acceptare Termeni și Condiții")
+    terms_accepted_at = models.DateTimeField(blank=True, null=True)
     rx_consent_given = models.BooleanField(default=False, verbose_name="Consimțământ explicit Art. 9 GDPR")
     rx_consent_timestamp = models.DateTimeField(blank=True, null=True)
     rx_anonymized = models.BooleanField(default=False)
+    delivery_anonymized = models.BooleanField(default=False)
 
     # Logistics
     shipped = models.BooleanField(default=False)
@@ -378,6 +394,7 @@ class Review(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     rating = models.IntegerField(default=5) # 1 to 5 stars
     comment = models.TextField(max_length=500, blank=True)
+    verified_purchase = models.BooleanField(default=False, verbose_name="Achiziție verificată")
     date_added = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -426,6 +443,7 @@ class ReturnRequest(models.Model):
     account_holder = models.CharField(max_length=250, blank=True, null=True, verbose_name="Titular Cont")
     observations = models.TextField(blank=True, null=True, verbose_name="Observații suplimentare")
     status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='pending', verbose_name="Status")
+    gdpr_anonymized = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Data solicitării")
 
     class Meta:

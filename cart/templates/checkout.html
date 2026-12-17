@@ -33,6 +33,21 @@
 
                     <div class="mb-4">
                         <h2 class="h6 text-uppercase small fw-bold mb-4" style="letter-spacing: 2px; font-size: 0.75rem;">Date de Contact și Facturare</h2>
+
+                        <div class="mb-4">
+                            <span class="small text-muted text-uppercase d-block mb-2" style="letter-spacing: 1px; font-size: 0.7rem;">Tip Client</span>
+                            <div class="d-flex gap-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="customer_type" id="customer_type_pf" value="PF" checked>
+                                    <label class="form-check-label small fw-semibold" for="customer_type_pf">Persoană Fizică</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="customer_type" id="customer_type_pj" value="PJ">
+                                    <label class="form-check-label small fw-semibold" for="customer_type_pj">Persoană Juridică (B2B)</label>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="mb-4">
                             <label for="checkout_full_name" class="small text-muted text-uppercase d-block mb-2" style="letter-spacing: 1px; font-size: 0.7rem;">
                                 Nume Complet <span class="text-danger">*</span>
@@ -41,12 +56,50 @@
                                    value="{% if user.is_authenticated %}{{ user.first_name }} {{ user.last_name }}{% endif %}">
                         </div>
 
-                        <div class="mb-4">
-                            <label for="checkout_email" class="small text-muted text-uppercase d-block mb-2" style="letter-spacing: 1px; font-size: 0.7rem;">
-                                Adresă Email <span class="text-danger">*</span>
-                            </label>
-                            <input id="checkout_email" type="email" class="form-control checkout-input" name="email" required autocomplete="email"
-                                   value="{% if user.is_authenticated %}{{ user.email }}{% endif %}">
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-7">
+                                <label for="checkout_email" class="small text-muted text-uppercase d-block mb-2" style="letter-spacing: 1px; font-size: 0.7rem;">
+                                    Adresă Email <span class="text-danger">*</span>
+                                </label>
+                                <input id="checkout_email" type="email" class="form-control checkout-input" name="email" required autocomplete="email"
+                                       value="{% if user.is_authenticated %}{{ user.email }}{% endif %}">
+                            </div>
+                            <div class="col-md-5">
+                                <label for="checkout_phone" class="small text-muted text-uppercase d-block mb-2" style="letter-spacing: 1px; font-size: 0.7rem;">
+                                    Telefon Curier <span class="text-danger">*</span>
+                                </label>
+                                <input id="checkout_phone" type="tel" class="form-control checkout-input" name="phone" required autocomplete="tel" placeholder="07xx xxx xxx">
+                            </div>
+                        </div>
+
+                        <div id="b2bFieldsSection" class="border p-3 bg-light mb-4 d-none">
+                            <div class="small text-uppercase fw-bold mb-3" style="letter-spacing: 1px; font-size: 0.72rem;">Date Facturare Firmă (RO e-Factura)</div>
+                            <div class="mb-3">
+                                <label for="checkout_company_name" class="small text-muted text-uppercase d-block mb-1" style="font-size: 0.7rem;">
+                                    Denumire Firmă <span class="text-danger">*</span>
+                                </label>
+                                <input id="checkout_company_name" type="text" class="form-control checkout-input" name="company_name" placeholder="Ex: SC Exemplu SRL">
+                            </div>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label for="checkout_company_cui" class="small text-muted text-uppercase d-block mb-1" style="font-size: 0.7rem;">
+                                        CUI / CIF <span class="text-danger">*</span>
+                                    </label>
+                                    <input id="checkout_company_cui" type="text" class="form-control checkout-input" name="company_cui" placeholder="Ex: RO12345678">
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="checkout_company_reg" class="small text-muted text-uppercase d-block mb-1" style="font-size: 0.7rem;">
+                                        Nr. Reg. Com.
+                                    </label>
+                                    <input id="checkout_company_reg" type="text" class="form-control checkout-input" name="company_reg_com" placeholder="Ex: J30/123/2020">
+                                </div>
+                            </div>
+                            <div>
+                                <label for="checkout_billing_address" class="small text-muted text-uppercase d-block mb-1" style="font-size: 0.7rem;">
+                                    Adresă Sediu Social (dacă diferă de adresa de livrare)
+                                </label>
+                                <input id="checkout_billing_address" type="text" class="form-control checkout-input" name="billing_address" placeholder="Stradă, Număr, Oraș, Județ">
+                            </div>
                         </div>
                     </div>
 
@@ -54,7 +107,7 @@
                         <h2 class="h6 text-uppercase small fw-bold mb-4" style="letter-spacing: 2px; font-size: 0.75rem;">Adresă de Livrare</h2>
                         <div class="mb-4">
                             <label for="checkout_shipping_address" class="small text-muted text-uppercase d-block mb-2" style="letter-spacing: 1px; font-size: 0.7rem;">
-                                Detalii Adresă (Stradă, Număr, Oraș, Județ, Cod Poștal, Telefon curier) <span class="text-danger">*</span>
+                                Detalii Adresă (Stradă, Număr, Oraș, Județ, Cod Poștal) <span class="text-danger">*</span>
                             </label>
                             <textarea id="checkout_shipping_address" class="form-control checkout-input" name="shipping_address" rows="3" required autocomplete="street-address" placeholder="Stradă, Număr, Oraș, Județ, Cod Poștal"></textarea>
                         </div>
@@ -81,6 +134,13 @@
                             <div class="fs-4 fw-semibold mb-0">{{ grand_total }} RON</div>
                         </div>
 
+                        <div class="form-check border p-3 bg-light mb-4">
+                            <input class="form-check-input ms-0 me-2" type="checkbox" id="checkout_terms_accepted" name="terms_accepted" required>
+                            <label class="form-check-label small text-muted" for="checkout_terms_accepted" style="line-height: 1.55;">
+                                Am citit și accept <a href="{% url 'terms_conditions' %}" target="_blank" rel="noopener noreferrer" class="text-dark text-decoration-underline">Termenii și Condițiile</a> și am luat la cunoștință condițiile din <a href="{% url 'livrare_si_retur' %}" target="_blank" rel="noopener noreferrer" class="text-dark text-decoration-underline">Politica de Livrare și Retur (14 zile)</a>. <span class="text-danger">*</span>
+                            </label>
+                        </div>
+
                         <button type="submit" class="btn btn-premium w-100 py-3">
                             Comandă cu obligație de plată
                         </button>
@@ -88,11 +148,8 @@
 
                     <div class="mt-4 small text-muted" style="line-height: 1.6;">
                         <p class="mb-2">
-                            Datele furnizate sunt prelucrate în temeiul executării contractului de vânzare (art. 6 alin. 1 lit. b GDPR), conform
+                            Datele furnizate sunt prelucrate în temeiul executării contractului de vânzare (art. 6 alin. 1 lit. b GDPR) și al obligațiilor fiscale, conform
                             <a href="{% url 'privacy_policy' %}" class="text-dark text-decoration-underline">Politicii de Confidențialitate</a>.
-                            Prin plasarea comenzii confirmați consultarea
-                            <a href="{% url 'terms_conditions' %}" class="text-dark text-decoration-underline">Termenilor și Condițiilor</a>
-                            și a <a href="{% url 'livrare_si_retur' %}" class="text-dark text-decoration-underline">Politicii de Livrare și Retur (14 zile)</a>.
                         </p>
                         <p class="text-center mb-0 text-uppercase" style="font-size: 0.68rem; letter-spacing: 1px;">
                             Plată securizată cu cardul (3D Secure / PCI DSS) prin Banca Transilvania (BT iPay) • Livrare estimată: 3–5 zile lucrătoare
@@ -101,6 +158,27 @@
                 </form>
             </div>
         </div>
+
+        <script>
+            (function () {
+                const pf = document.getElementById('customer_type_pf');
+                const pj = document.getElementById('customer_type_pj');
+                const section = document.getElementById('b2bFieldsSection');
+                const compName = document.getElementById('checkout_company_name');
+                const compCui = document.getElementById('checkout_company_cui');
+                if (!pf || !pj || !section) return;
+
+                function syncB2B() {
+                    const isPj = pj.checked;
+                    section.classList.toggle('d-none', !isPj);
+                    if (compName) compName.required = isPj;
+                    if (compCui) compCui.required = isPj;
+                }
+                pf.addEventListener('change', syncB2B);
+                pj.addEventListener('change', syncB2B);
+                syncB2B();
+            })();
+        </script>
 
         <div class="col-lg-4">
             <div class="border p-4 bg-white">

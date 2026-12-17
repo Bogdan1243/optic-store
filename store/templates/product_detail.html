@@ -463,7 +463,7 @@
                     <div class="col-6">
                         <h6 class="text-uppercase small fw-bold mb-2" style="letter-spacing: 1px;">Retur</h6>
                         <p class="text-muted small mb-0">
-                            Drept de retragere 14 zile calendaristice (cost retur suportat de client).
+                            Drept de retragere 14 zile calendaristice (cost retur suportat de client). Garanție legală de conformitate: <strong>2 ani</strong> (OUG 140/2021).
                             {% if product.category == 'OPT' and prescription_enabled %}
                                 Lentilele pe rețetă sunt exceptate de la retur; rama rămâne returnabilă.
                             {% endif %}
@@ -482,6 +482,7 @@
                         <li class="text-danger fw-bold mt-1">Avertisment: Categoria 4 — nu se utilizează la condus sau în trafic rutier!</li>
                         {% endif %}
                         <li><strong>Producător / Importator UE:</strong> {{ product.manufacturer_info|default:"[DE COMPLETAT: Denumire și adresă producător/importator]" }}</li>
+                        <li class="mt-1"><strong>Avertisment utilizare:</strong> Nu priviți direct spre soare; ochelarii nu protejează împotriva surselor artificiale de radiații UV (ex. solar).</li>
                     </ul>
                 </div>
                 {% elif product.category == 'OPT' and prescription_enabled %}
@@ -630,7 +631,10 @@
     <div class="mt-5 pt-5">
         <div class="row border-top pt-5">
             <div class="col-lg-4 mb-5">
-                <h2 class="premium-heading mb-4">Recenzii Clienți</h2>
+                <h2 class="premium-heading mb-3">Recenzii Clienți</h2>
+                <p class="small text-muted mb-4" style="line-height: 1.55;">
+                    Recenziile marcate <strong>„Achiziție verificată”</strong> provin exclusiv de la clienți cu o comandă plătită pentru acest produs. Celelalte recenzii aparțin utilizatorilor autentificați pe site.
+                </p>
                 <div class="mb-4">
                     {% if user.is_authenticated %}
                         <button class="btn btn-outline-dark rounded-0 px-4 py-2 text-uppercase small fw-bold" style="letter-spacing: 1px;" type="button" data-bs-toggle="collapse" data-bs-target="#reviewForm">
@@ -663,9 +667,25 @@
                 {% if reviews %}
                     {% for review in reviews %}
                         <div class="mb-5 pb-5 {% if not forloop.last %}border-bottom{% endif %}">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h6 class="text-uppercase small fw-bold m-0" style="letter-spacing: 1px;">{{ review.user.first_name|default:"Client verificat" }}</h6>
-                                <span class="text-muted small">{{ review.date_added|date:"d.m.Y" }}</span>
+                            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <h6 class="text-uppercase small fw-bold m-0" style="letter-spacing: 1px;">{{ review.user.first_name|default:"Client" }}</h6>
+                                    {% if review.verified_purchase %}
+                                        <span class="badge bg-dark rounded-0 text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.5px;">Achiziție verificată</span>
+                                    {% endif %}
+                                </div>
+                                <div class="d-flex align-items-center gap-3">
+                                    <span class="text-muted small">{{ review.date_added|date:"d.m.Y" }}</span>
+                                    {% if user.is_authenticated and review.user_id == user.id %}
+                                        <form method="POST" action="{% url 'delete_review' review.id %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-link btn-sm text-danger p-0 text-decoration-underline small"
+                                                    onclick="return confirm('Ești sigur că vrei să ștergi această recenzie?');">
+                                                Șterge
+                                            </button>
+                                        </form>
+                                    {% endif %}
+                                </div>
                             </div>
                             <div class="text-dark small mb-3">
                                 {% if review.rating == 5 %}★★★★★{% elif review.rating == 4 %}★★★★☆{% elif review.rating == 3 %}★★★☆☆{% elif review.rating == 2 %}★★☆☆☆{% else %}★☆☆☆☆{% endif %}

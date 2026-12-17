@@ -189,12 +189,13 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 # Banca Transilvania (BT iPay) Settings
 BT_IPAY_USER = os.getenv('BT_IPAY_USER', '')
 BT_IPAY_PASSWORD = os.getenv('BT_IPAY_PASSWORD', '')
+# Test/Sandbox: https://ecclients-sandbox.btrl.ro/payment/rest | Production: https://ecclients.btrl.ro/payment/rest
 BT_IPAY_API_URL = os.getenv('BT_IPAY_API_URL', 'https://ecclients.btrl.ro/payment/rest')
 BT_IPAY_CALLBACK_TOKEN = os.getenv('BT_IPAY_CALLBACK_TOKEN', '')
 BT_IPAY_ALLOWED_IPS = [
     ip.strip() for ip in os.getenv('BT_IPAY_ALLOWED_IPS', '').split(',') if ip.strip()
 ]
-BT_IPAY_TWO_PHASE = os.getenv('BT_IPAY_TWO_PHASE', 'False').lower() in ('true', '1', 't')
+BT_IPAY_TWO_PHASE = os.getenv('BT_IPAY_TWO_PHASE', 'True').lower() in ('true', '1', 't')
 
 # Optical Prescription & Encryption (Case B)
 PRESCRIPTION_ENABLED = os.getenv('PRESCRIPTION_ENABLED', 'False').lower() in ('true', '1', 't')
@@ -202,7 +203,7 @@ RX_ENCRYPTION_KEY = os.getenv('RX_ENCRYPTION_KEY', '')
 ADMIN_2FA_REQUIRED = os.getenv('ADMIN_2FA_REQUIRED', 'False').lower() in ('true', '1', 't')
 
 # Shipping Settings (aligned across PDP, Cart, Checkout, and T&C)
-SHIPPING_COST_RON = os.getenv('SHIPPING_COST_RON', '0.00')
+SHIPPING_COST_RON = os.getenv('SHIPPING_COST_RON', '20.00')
 FREE_SHIPPING_MIN_ITEMS = int(os.getenv('FREE_SHIPPING_MIN_ITEMS', '3'))
 
 # Business & Legal Identity Defaults (with explicit [DE COMPLETAT] placeholders)
@@ -211,7 +212,6 @@ COMPANY_INFO = {
     'brand_name': 'Imagister',
     'cui': os.getenv('COMPANY_CUI', 'RO39622173'),
     'reg_com': os.getenv('COMPANY_REG_COM', 'J2018000665305'),
-    'capital_social': os.getenv('COMPANY_CAPITAL', '[DE COMPLETAT: Capital social, ex. 200 RON]'),
     'registered_address': os.getenv(
         'COMPANY_REGISTERED_ADDRESS',
         'Strada Avram Iancu nr. 34, Satu Mare, jud. Satu Mare, 440079',
@@ -223,8 +223,7 @@ COMPANY_INFO = {
     'schedule': os.getenv('COMPANY_SCHEDULE', 'Luni–Vineri: 09:00–17:00'),
     'phone': os.getenv('COMPANY_PHONE', '+40 771 692 975'),
     'email': os.getenv('COMPANY_EMAIL', 'contact@myimagister.ro'),
-    'privacy_email': os.getenv('COMPANY_PRIVACY_EMAIL', '[DE COMPLETAT: ex. privacy@myimagister.ro]'),
-    'courier_name': os.getenv('COMPANY_COURIER_NAME', '[DE COMPLETAT: Nume firmă curierat]'),
+    'courier_name': os.getenv('COMPANY_COURIER_NAME', 'Fan Courier'),
     'anmdmr_notice': os.getenv('COMPANY_ANMDMR_NOTICE', ''),
     'complaint_deadline': os.getenv('COMPANY_COMPLAINT_DEADLINE', '15 zile lucrătoare'),
     'vat_status': os.getenv(

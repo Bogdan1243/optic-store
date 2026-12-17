@@ -9,6 +9,7 @@ urlpatterns = [
     path('add/', views.cart_add, name='cart_add'),
     path('update/', views.cart_update, name='cart_update'),
     path('payment_success/', views.payment_success, name='payment_success'),
+    path('order-confirmed/', views.order_confirmation, name='order_confirmation'),
     path('payment_failed/', views.payment_failed, name='payment_failed'),
     path('bt-ipay/callback/', views.bt_ipay_callback, name='bt_ipay_callback'),
 ]

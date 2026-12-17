@@ -1,9 +1,12 @@
+from decimal import Decimal, InvalidOperation
 from django import forms
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse, HttpResponseRedirect
-from django.shortcuts import render
-from django.urls import path
+from django.shortcuts import get_object_or_404, render
+from django.urls import path, reverse
 from PIL import Image
+from cart import bt_ipay
 from .models import (
     ContactMessage,
     CookieConsentLog,
@@ -229,10 +232,10 @@ class ProductAdmin(admin.ModelAdmin):
 
 
 class ReturnRequestAdmin(admin.ModelAdmin):
-    list_display = ('id', 'order_number', 'full_name', 'email', 'phone', 'return_reason', 'refund_method', 'status', 'created_at')
-    list_filter = ('status', 'return_reason', 'refund_method', 'created_at')
+    list_display = ('id', 'order_number', 'full_name', 'email', 'phone', 'return_reason', 'refund_method', 'status', 'gdpr_anonymized', 'created_at')
+    list_filter = ('status', 'return_reason', 'refund_method', 'gdpr_anonymized', 'created_at')
     search_fields = ('order_number', 'full_name', 'email', 'phone', 'products', 'iban')
-    readonly_fields = ('created_at',)
+    readonly_fields = ('created_at', 'gdpr_anonymized')
 
 
 class OrderItemInline(admin.TabularInline):
@@ -254,11 +257,182 @@ class OrderItemInline(admin.TabularInline):
 
 
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ('id', 'full_name', 'email', 'amount_paid', 'paid', 'payment_status', 'shipped', 'rx_consent_given', 'date_ordered')
-    list_filter = ('paid', 'payment_status', 'shipped', 'rx_consent_given', 'rx_anonymized', 'date_ordered')
-    search_fields = ('id', 'full_name', 'email', 'gateway_order_id')
-    readonly_fields = ('date_ordered', 'gateway_order_id', 'payment_status', 'rx_consent_timestamp')
+    list_display = (
+        'id', 'bt_order_number', 'full_name', 'email', 'phone', 'customer_type',
+        'amount_paid', 'paid', 'payment_status', 'shipped', 'terms_accepted', 'rx_consent_given', 'date_ordered'
+    )
+    list_filter = ('paid', 'payment_status', 'customer_type', 'shipped', 'terms_accepted', 'rx_consent_given', 'rx_anonymized', 'delivery_anonymized', 'date_ordered')
+    search_fields = ('id', 'full_name', 'email', 'phone', 'company_name', 'company_cui', 'gateway_order_id')
+    readonly_fields = (
+        'bt_order_number', 'date_ordered', 'gateway_order_id', 'payment_status',
+        'terms_accepted', 'terms_accepted_at', 'rx_consent_timestamp', 'delivery_anonymized'
+    )
     inlines = [OrderItemInline]
+    actions = ['bt_deposit_selected', 'bt_reverse_selected', 'bt_refund_selected', 'bt_refresh_status_selected']
+
+    @admin.display(description="orderNumber (BT iPay)")
+    def bt_order_number(self, obj):
+        return f"IMG-{obj.id}" if obj and obj.id else "—"
+
+    def get_urls(self):
+        urls = super().get_urls()
+        custom_urls = [
+            path('<path:object_id>/bt-status/', self.admin_site.admin_view(self.bt_status_view), name='order-bt-status'),
+            path('<path:object_id>/bt-deposit/', self.admin_site.admin_view(self.bt_deposit_view), name='order-bt-deposit'),
+            path('<path:object_id>/bt-reverse/', self.admin_site.admin_view(self.bt_reverse_view), name='order-bt-reverse'),
+            path('<path:object_id>/bt-refund/', self.admin_site.admin_view(self.bt_refund_view), name='order-bt-refund'),
+        ]
+        return custom_urls + urls
+
+    def _parse_amount(self, raw_amount, default_amount):
+        if raw_amount is None or str(raw_amount).strip() == '':
+            return Decimal(str(default_amount))
+        try:
+            amount = Decimal(str(raw_amount).strip())
+        except (InvalidOperation, ValueError):
+            raise bt_ipay.BTPaymentError("Suma introdusă nu este un număr valid.")
+        if amount <= 0 or amount > Decimal(str(default_amount)):
+            raise bt_ipay.BTPaymentError(f"Suma trebuie să fie între 0.01 și {default_amount} RON.")
+        return amount
+
+    def _execute_bt_deposit(self, request, order, amount_ron=None):
+        amount = self._parse_amount(amount_ron, order.amount_paid)
+        bt_ipay.deposit_order(order.gateway_order_id, amount_ron=amount)
+        order.paid = True
+        order.payment_status = 'DEPOSITED' if amount == order.amount_paid else 'PARTIALLY_DEPOSITED'
+        order.save(update_fields=['paid', 'payment_status'])
+        DataAccessLog.objects.create(
+            actor=request.user if request.user.is_authenticated else None,
+            action='BT_IPAY_DEPOSIT',
+            target_model='Order',
+            target_id=str(order.id),
+        )
+        return amount
+
+    def _execute_bt_reverse(self, request, order):
+        bt_ipay.reverse_order(order.gateway_order_id)
+        was_paid = order.paid
+        order.payment_status = 'REVERSED'
+        if was_paid and not order.shipped:
+            order.paid = False
+            for item in order.orderitem_set.select_related('product').all():
+                item.product.stock += item.quantity
+                item.product.save(update_fields=['stock'])
+        order.save(update_fields=['paid', 'payment_status'])
+        DataAccessLog.objects.create(
+            actor=request.user if request.user.is_authenticated else None,
+            action='BT_IPAY_REVERSE',
+            target_model='Order',
+            target_id=str(order.id),
+        )
+
+    def _execute_bt_refund(self, request, order, amount_ron=None):
+        amount = self._parse_amount(amount_ron, order.amount_paid)
+        bt_ipay.refund_order(order.gateway_order_id, amount_ron=amount)
+        order.payment_status = 'REFUNDED' if amount == order.amount_paid else 'PARTIALLY_REFUNDED'
+        order.save(update_fields=['payment_status'])
+        DataAccessLog.objects.create(
+            actor=request.user if request.user.is_authenticated else None,
+            action='BT_IPAY_REFUND',
+            target_model='Order',
+            target_id=str(order.id),
+        )
+        return amount
+
+    def _execute_bt_status(self, order):
+        info = bt_ipay.get_order_status(order.gateway_order_id)
+        order.payment_status = info['status_label']
+        order.save(update_fields=['payment_status'])
+        return info
+
+    def _handle_single_bt_action(self, request, object_id, handler):
+        order = get_object_or_404(Order, pk=object_id)
+        if not self.has_change_permission(request, order):
+            raise PermissionDenied
+        change_url = reverse('admin:store_order_change', args=[order.pk])
+        if request.method != 'POST':
+            return HttpResponseRedirect(change_url)
+        try:
+            msg = handler(order)
+            messages.success(request, msg)
+        except bt_ipay.BTPaymentError as exc:
+            messages.error(request, str(exc))
+        return HttpResponseRedirect(change_url)
+
+    def bt_status_view(self, request, object_id):
+        def run(order):
+            info = self._execute_bt_status(order)
+            return (
+                f"Status actualizat BT iPay: {info['status_label']} (cod {info['order_status']}) | "
+                f"orderNumber=IMG-{order.id} | mdOrder={order.gateway_order_id}"
+            )
+        return self._handle_single_bt_action(request, object_id, run)
+
+    def bt_deposit_view(self, request, object_id):
+        def run(order):
+            amount = self._execute_bt_deposit(request, order, request.POST.get('amount'))
+            return (
+                f"Deposit (încasare) reușit: {amount} RON | "
+                f"orderNumber=IMG-{order.id} | mdOrder={order.gateway_order_id}"
+            )
+        return self._handle_single_bt_action(request, object_id, run)
+
+    def bt_reverse_view(self, request, object_id):
+        def run(order):
+            self._execute_bt_reverse(request, order)
+            return (
+                f"Reverse (anulare preautorizare) reușit | "
+                f"orderNumber=IMG-{order.id} | mdOrder={order.gateway_order_id}"
+            )
+        return self._handle_single_bt_action(request, object_id, run)
+
+    def bt_refund_view(self, request, object_id):
+        def run(order):
+            amount = self._execute_bt_refund(request, order, request.POST.get('amount'))
+            return (
+                f"Refund (rambursare) reușit: {amount} RON | "
+                f"orderNumber=IMG-{order.id} | mdOrder={order.gateway_order_id}"
+            )
+        return self._handle_single_bt_action(request, object_id, run)
+
+    @admin.action(description="💳 BT iPay: Deposit (Încasare 2-Phase integrală)")
+    def bt_deposit_selected(self, request, queryset):
+        for order in queryset:
+            try:
+                amount = self._execute_bt_deposit(request, order)
+                messages.success(request, f"Deposit {amount} RON reușit (orderNumber=IMG-{order.id}, mdOrder={order.gateway_order_id}).")
+            except bt_ipay.BTPaymentError as exc:
+                messages.error(request, f"Comanda #{order.id}: {exc}")
+
+    @admin.action(description="↩️ BT iPay: Reverse (Anulare preautorizare)")
+    def bt_reverse_selected(self, request, queryset):
+        for order in queryset:
+            try:
+                self._execute_bt_reverse(request, order)
+                messages.success(request, f"Reverse reușit (orderNumber=IMG-{order.id}, mdOrder={order.gateway_order_id}).")
+            except bt_ipay.BTPaymentError as exc:
+                messages.error(request, f"Comanda #{order.id}: {exc}")
+
+    @admin.action(description="💸 BT iPay: Refund (Rambursare integrală)")
+    def bt_refund_selected(self, request, queryset):
+        for order in queryset:
+            try:
+                amount = self._execute_bt_refund(request, order)
+                messages.success(request, f"Refund {amount} RON reușit (orderNumber=IMG-{order.id}, mdOrder={order.gateway_order_id}).")
+            except bt_ipay.BTPaymentError as exc:
+                messages.error(request, f"Comanda #{order.id}: {exc}")
+
+    @admin.action(description="🔄 BT iPay: Verifică status actual")
+    def bt_refresh_status_selected(self, request, queryset):
+        for order in queryset:
+            if not order.gateway_order_id:
+                messages.warning(request, f"Comanda #{order.id} nu are mdOrder.")
+                continue
+            try:
+                info = self._execute_bt_status(order)
+                messages.info(request, f"IMG-{order.id} (mdOrder={order.gateway_order_id}): {info['status_label']}")
+            except bt_ipay.BTPaymentError as exc:
+                messages.error(request, f"Comanda #{order.id}: {exc}")
 
     def change_view(self, request, object_id, form_url='', extra_context=None):
         order = self.get_object(request, object_id)

@@ -3,9 +3,9 @@
 {% block content %}
 <div class="container py-5 my-4" style="max-width: 920px;">
     <div class="mb-4">
-        <span class="badge bg-warning text-dark rounded-0 mb-2">DRAFT — NECESITĂ VALIDARE JURIDICĂ</span>
+        <span class="badge bg-warning text-dark rounded-0 mb-2"></span>
         <h1 class="premium-heading display-5 fw-bold">Politica de Confidențialitate (Art. 13 GDPR)</h1>
-        <p class="text-muted small">Ultima actualizare: [DE COMPLETAT: Data]</p>
+        <p class="text-muted small">Ultima actualizare: 17.12.2026</p>
     </div>
 
     <div class="bg-white border p-4 p-md-5" style="line-height: 1.75;">
@@ -17,9 +17,9 @@
 
         <h2 class="h5 fw-bold mt-4">2. Date Colectate, Scopuri, Temeiuri Legale și Durată de Stocare</h2>
         <ul>
-            <li><strong>Comenzi și livrare (cont sau guest checkout):</strong> nume, email, adresă de livrare, detalii produse. Temei: executarea contractului (art. 6 alin. 1 lit. b GDPR) și obligații fiscale (art. 6 alin. 1 lit. c). Durată: 10 ani pentru documente contabile (Legea 82/1991), 3 ani pentru date de livrare/garanție.</li>
-            <li><strong>Cont client:</strong> nume, prenume, username, email, parolă criptată, istoric comenzi. Temei: art. 6 alin. 1 lit. b. Puteți vizualiza, edita, exporta sau șterge contul din pagina <em>Contul Meu</em> (facturile emise se păstrează conform legii).</li>
-            <li><strong>Retururi:</strong> date comandă, contact, IBAN. Temei: obligație legală OUG 34/2014 (art. 6 alin. 1 lit. c). Durată: 5–10 ani contabil.</li>
+            <li><strong>Comenzi și livrare (cont sau guest checkout):</strong> nume, email, telefon curier, adresă de livrare, opțional date firmă B2B (CUI/Reg. Com.), detalii produse. Temei: executarea contractului (art. 6 alin. 1 lit. b GDPR) și obligații fiscale (art. 6 alin. 1 lit. c). Durată: 10 ani pentru documente contabile (Legea 82/1991), 3 ani pentru datele de livrare/telefon (anonimizate automat după 3 ani); comenzile neplătite/abandonate sunt șterse automat după 30 de zile.</li>
+            <li><strong>Cont client și recenzii:</strong> nume, prenume, username, email, parolă criptată, istoric comenzi și recenzii. Temei: art. 6 alin. 1 lit. b (cont) și interes legitim (art. 6 alin. 1 lit. f pentru recenzii). Puteți vizualiza, edita, exporta sau șterge contul din pagina <em>Contul Meu</em> (facturile emise se păstrează conform legii) și vă puteți șterge propriile recenzii direct de pe pagina produsului.</li>
+            <li><strong>Retururi:</strong> date comandă, contact, telefon, IBAN. Temei: obligație legală OUG 34/2014 (art. 6 alin. 1 lit. c). Durată: max. 5 ani pentru evidențe financiar-contabile (anonimizate automat după 5 ani); solicitările nefinalizate ale conturilor șterse sunt anonimizate imediat.</li>
             <li><strong>Formular de contact:</strong> nume, email, mesaj. Temei: interes legitim de a răspunde solicitării (art. 6 alin. 1 lit. f). Durată: max. 12 luni.</li>
             <li><strong>Probă Virtuală AR (cameră web):</strong> imaginea video este procesată <strong>exclusiv local în browserul dumneavoastră</strong>, fără transmitere sau stocare pe serverele noastre (0 secunde retenție), doar după acordarea permisiunii în browser.</li>
             {% if prescription_enabled %}
@@ -29,7 +29,7 @@
 
         <h2 class="h5 fw-bold mt-4">3. Destinatari și Transferuri în Afara UE/SEE</h2>
         <p>
-            Datele pot fi transmise către persoane împuternicite / destinatari necesari operării: <strong>Banca Transilvania S.A.</strong> (procesare plăți online BT iPay / 3D Secure, România/UE), <strong>Render</strong> (hosting), <strong>Neon</strong> (bază de date PostgreSQL), <strong>Cloudflare R2</strong> (stocare imagini produs, fără date personale), <strong>{{ company_info.courier_name }}</strong> (curierat), servicii de email tranzacțional și contabilitate ([DE COMPLETAT]). Datele cardului sunt introduse exclusiv pe pagina securizată a Băncii Transilvania și nu tranzitează serverele noastre. Eventualele transferuri tehnice către furnizori de infrastructură din SUA se bazează pe EU–US Data Privacy Framework și/sau Clauzele Contractuale Standard (SCC) aprobate de Comisia Europeană.
+            Datele pot fi transmise către persoane împuternicite / destinatari necesari operării: <strong>Banca Transilvania S.A.</strong> (procesare plăți online BT iPay / 3D Secure, România/UE), <strong>Render</strong> (hosting), <strong>Neon</strong> (bază de date PostgreSQL), <strong>Cloudflare R2 / Cloudinary</strong> (stocare imagini produs, fără date personale), <strong>Google (Gmail SMTP)</strong> (trimitere emailuri tranzacționale de comandă și contact), <strong>{{ company_info.courier_name }}</strong> (curierat), furnizori tehnici CDN (Bootstrap, jQuery, Lenis, modele AR descărcate în browser) și servicii de contabilitate/facturare (<strong>Saga Software</strong>). Datele cardului sunt introduse exclusiv pe pagina securizată a Băncii Transilvania și nu tranzitează serverele noastre. Eventualele transferuri tehnice către furnizori de infrastructură din SUA se bazează pe EU–US Data Privacy Framework și/sau Clauzele Contractuale Standard (SCC) aprobate de Comisia Europeană.
         </p>
 
         <h2 class="h5 fw-bold mt-4">4. Drepturile Dumneavoastră și ANSPDCP</h2>

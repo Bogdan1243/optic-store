@@ -541,7 +541,7 @@ class LegalAndSecurityComplianceTestCase(TestCase):
 
         old_order = Order.objects.create(
             full_name='Rx Client', email='rx@example.com', shipping_address='Str 1',
-            amount_paid=500, rx_consent_given=True, rx_anonymized=False,
+            amount_paid=500, paid=True, rx_consent_given=True, rx_anonymized=False,
         )
         Order.objects.filter(pk=old_order.pk).update(date_ordered=timezone.now() - timedelta(days=800))
         rx_item = OrderItem(order=old_order, product=self.opt_product, quantity=1, price=500)
@@ -816,3 +816,311 @@ class HealthzAndNavCacheTestCase(TestCase):
         )
         third = nav_brands(req)
         self.assertEqual(third['nav_sun_brands'], ['Oakley', 'Ray-Ban'])
+
+
+@override_settings(
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    BT_IPAY_USER='bt_user',
+    BT_IPAY_PASSWORD='bt_pass',
+)
+class ExtendedGdprAndLegalTestCase(TestCase):
+
+    def setUp(self):
+        self.product = Product.objects.create(
+            brand='Ray-Ban',
+            model_code='0RB3025',
+            color='Auriu',
+            size='M',
+            price=750.00,
+            category='SUN',
+            image='products/test_gdpr_rb3025.png',
+        )
+
+    def test_checkout_requires_terms_phone_and_b2b_fields(self):
+        from unittest.mock import patch
+        from store.models import Order
+
+        self.client.post('/cart/add/', {'action': 'post', 'product_id': self.product.id, 'product_qty': 1})
+
+        # Missing terms_accepted -> redirects back to checkout without creating order
+        res_no_terms = self.client.post('/cart/process_order/', {
+            'full_name': 'Maria Ionescu',
+            'email': 'maria@example.com',
+            'phone': '0740123456',
+            'shipping_address': 'Str. Florilor 10, Cluj',
+            'customer_type': 'PF',
+        })
+        self.assertRedirects(res_no_terms, '/cart/checkout/')
+        self.assertEqual(Order.objects.count(), 0)
+
+        # PJ without company_name/CUI -> rejected
+        res_bad_pj = self.client.post('/cart/process_order/', {
+            'full_name': 'Maria Ionescu',
+            'email': 'maria@example.com',
+            'phone': '0740123456',
+            'shipping_address': 'Str. Florilor 10, Cluj',
+            'customer_type': 'PJ',
+            'terms_accepted': 'on',
+        })
+        self.assertRedirects(res_bad_pj, '/cart/checkout/')
+        self.assertEqual(Order.objects.count(), 0)
+
+        # Valid PJ order -> creates order with terms_accepted & B2B fields and redirects to gateway
+        with patch('cart.bt_ipay.register_order', return_value=('gw-b2b-1', 'https://ecclients.btrl.ro/pay/gw-b2b-1')):
+            res_ok = self.client.post('/cart/process_order/', {
+                'full_name': 'Maria Ionescu',
+                'email': 'maria@example.com',
+                'phone': '0740123456',
+                'shipping_address': 'Str. Florilor 10, Cluj',
+                'customer_type': 'PJ',
+                'company_name': 'Optica Test SRL',
+                'company_cui': 'RO12345678',
+                'company_reg_com': 'J12/100/2020',
+                'billing_address': 'Str. Sediului 1, Cluj',
+                'terms_accepted': 'on',
+            })
+        self.assertEqual(res_ok.status_code, 302)
+        self.assertEqual(res_ok.url, 'https://ecclients.btrl.ro/pay/gw-b2b-1')
+        order = Order.objects.get(gateway_order_id='gw-b2b-1')
+        self.assertTrue(order.terms_accepted)
+        self.assertIsNotNone(order.terms_accepted_at)
+        self.assertEqual(order.customer_type, 'PJ')
+        self.assertEqual(order.company_cui, 'RO12345678')
+        self.assertEqual(order.phone, '0740123456')
+
+        # Confirming payment redirects to order confirmation page with order details
+        with patch('cart.bt_ipay.get_order_status', return_value={'paid': True, 'order_status': 2}):
+            confirm = self.client.get('/cart/payment_success/?orderId=gw-b2b-1', follow=True)
+        self.assertEqual(confirm.status_code, 200)
+        self.assertContains(confirm, f'Comanda <strong>#{order.id}</strong>')
+        self.assertContains(confirm, 'Optica Test SRL')
+
+    def test_omnibus_verified_purchase_reviews_and_delete(self):
+        from django.contrib.auth.models import User
+        from store.models import Order, OrderItem, Review
+
+        buyer = User.objects.create_user(username='buyer', email='buyer@example.com', password='PassWord123!', first_name='Vlad')
+        other = User.objects.create_user(username='other', email='other@example.com', password='PassWord123!', first_name='Radu')
+
+        paid_order = Order.objects.create(
+            user=buyer, full_name='Vlad Test', email='buyer@example.com',
+            shipping_address='Str 1', amount_paid=750, paid=True,
+        )
+        OrderItem.objects.create(order=paid_order, product=self.product, user=buyer, quantity=1, price=750)
+
+        # Buyer leaves review -> verified_purchase=True
+        self.client.force_login(buyer)
+        self.client.post(f'/product/{self.product.slug}/', {'rating': 5, 'comment': 'Super calitate!'})
+        buyer_rev = Review.objects.get(user=buyer)
+        self.assertTrue(buyer_rev.verified_purchase)
+
+        # Other user leaves review without purchase -> verified_purchase=False
+        self.client.force_login(other)
+        self.client.post(f'/product/{self.product.slug}/', {'rating': 4, 'comment': 'Arată bine.'})
+        other_rev = Review.objects.get(user=other)
+        self.assertFalse(other_rev.verified_purchase)
+
+        pdp = self.client.get(f'/product/{self.product.slug}/')
+        self.assertContains(pdp, 'Achiziție verificată', count=2)  # 1 transparency notice + 1 badge on buyer review
+
+        # Other user cannot delete buyer's review (404)
+        self.assertEqual(self.client.post(f'/review/delete/{buyer_rev.id}/').status_code, 404)
+        # Other user can delete their own review
+        del_own = self.client.post(f'/review/delete/{other_rev.id}/')
+        self.assertRedirects(del_own, f'/product/{self.product.slug}/')
+        self.assertFalse(Review.objects.filter(pk=other_rev.pk).exists())
+
+    def test_extended_retention_and_return_anonymization(self):
+        from datetime import timedelta
+        from django.contrib.auth.models import User
+        from django.core.management import call_command
+        from django.utils import timezone
+        from store.models import DataAccessLog, Order, ReturnRequest
+
+        abandoned = Order.objects.create(
+            full_name='Abandoned', email='ab@example.com', phone='0700000001',
+            shipping_address='Str A', amount_paid=100, paid=False,
+        )
+        Order.objects.filter(pk=abandoned.pk).update(date_ordered=timezone.now() - timedelta(days=45))
+
+        old_paid = Order.objects.create(
+            full_name='Old Paid', email='oldpaid@example.com', phone='0700000002',
+            shipping_address='Str Veche 99', amount_paid=500, paid=True,
+        )
+        Order.objects.filter(pk=old_paid.pk).update(date_ordered=timezone.now() - timedelta(days=365 * 4))
+
+        old_ret = ReturnRequest.objects.create(
+            order_number='#10', full_name='Ret Client', email='ret@example.com',
+            phone='0700000003', products='Ochelari', iban='RO49AAAA1B31007593840000',
+        )
+        ReturnRequest.objects.filter(pk=old_ret.pk).update(created_at=timezone.now() - timedelta(days=365 * 6))
+
+        old_log = DataAccessLog.objects.create(action='GDPR_EXPORT', target_model='User', target_id='1')
+        DataAccessLog.objects.filter(pk=old_log.pk).update(created_at=timezone.now() - timedelta(days=365 * 4))
+
+        call_command('cleanup_retention')
+
+        self.assertFalse(Order.objects.filter(pk=abandoned.pk).exists())
+        old_paid.refresh_from_db()
+        self.assertTrue(old_paid.delivery_anonymized)
+        self.assertEqual(old_paid.phone, '')
+        self.assertIn('ANONIMIZAT', old_paid.shipping_address)
+
+        old_ret.refresh_from_db()
+        self.assertTrue(old_ret.gdpr_anonymized)
+        self.assertEqual(old_ret.iban, '')
+        self.assertEqual(old_ret.phone, '')
+
+        self.assertFalse(DataAccessLog.objects.filter(pk=old_log.pk).exists())
+
+        # Account deletion anonymizes pending return requests
+        u = User.objects.create_user(username='retdel', email='retdel@example.com', password='StrongPassword123!')
+        pending_ret = ReturnRequest.objects.create(
+            user=u, order_number='#50', full_name='Ion Ret', email='retdel@example.com',
+            phone='0711111111', products='1x Ray-Ban', iban='RO49AAAA1B31007593840000', status='pending',
+        )
+        self.client.force_login(u)
+        self.client.post('/profile/delete/', {'confirm_password': 'StrongPassword123!'})
+        pending_ret.refresh_from_db()
+        self.assertIsNone(pending_ret.user)
+        self.assertTrue(pending_ret.gdpr_anonymized)
+        self.assertEqual(pending_ret.iban, '')
+
+    def test_return_honeypot_and_cookie_rate_limit(self):
+        import json
+        from django.core.cache import cache
+        from store.models import ReturnRequest
+
+        cache.clear()
+        # Honeypot filled -> rejected
+        res_bot = self.client.post('/formular-retur/', {
+            'website': 'http://spam.invalid',
+            'order_number': '#999',
+            'full_name': 'Bot',
+            'email': 'bot@example.com',
+            'phone': '0712345678',
+            'products': 'Test',
+            'return_reason': 'nepotrivire',
+            'refund_method': 'card',
+            'accept_conditions': 'on',
+        })
+        self.assertEqual(res_bot.status_code, 200)
+        self.assertEqual(ReturnRequest.objects.count(), 0)
+
+        # Cookie consent rate limit (30 allowed, 31st -> 429)
+        payload = json.dumps({'consent_id': 'rl-test', 'banner_version': 'v1.0'})
+        for _ in range(30):
+            r = self.client.post('/cookies/consent/', data=payload, content_type='application/json')
+            self.assertEqual(r.status_code, 200)
+        blocked = self.client.post('/cookies/consent/', data=payload, content_type='application/json')
+        self.assertEqual(blocked.status_code, 429)
+        cache.clear()
+
+
+@override_settings(
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    BT_IPAY_USER='bt_test',
+    BT_IPAY_PASSWORD='bt_secret',
+    BT_IPAY_API_URL='https://ecclients-sandbox.btrl.ro/payment/rest',
+    BT_IPAY_TWO_PHASE=True,
+)
+class BTIPayTwoPhaseLifecycleTestCase(TestCase):
+
+    def setUp(self):
+        self.product = Product.objects.create(
+            brand='Vogue',
+            model_code='0VO5239',
+            color='Negru',
+            size='M',
+            price=45.00,
+            stock=2,
+            category='SUN',
+            image='products/test_bt_vogue.png',
+        )
+
+    def test_register_preauth_and_2phase_lifecycle_actions(self):
+        from unittest.mock import MagicMock, patch
+        from django.contrib.auth.models import User
+        from store.models import DataAccessLog, Order, OrderItem
+        from cart import bt_ipay
+
+        order = Order.objects.create(
+            full_name='Client Test BT',
+            email='bt2phase@example.com',
+            phone='0740111222',
+            shipping_address='Str. Test 1',
+            amount_paid=45.00,
+            terms_accepted=True,
+        )
+        OrderItem.objects.create(order=order, product=self.product, quantity=1, price=45.00)
+
+        # 1. register_order uses registerPreAuth.do in 2-phase mode
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {
+            'orderId': 'md-test-uuid-999',
+            'formUrl': 'https://ecclients-sandbox.btrl.ro/payment/merchants/test/payment_ro.html?mdOrder=md-test-uuid-999',
+            'errorCode': '0',
+        }
+        with patch('cart.bt_ipay.requests.post', return_value=mock_resp) as post_mock:
+            md_order, form_url = bt_ipay.register_order(
+                order,
+                return_url='https://imagistershop.ro/cart/payment_success/',
+                fail_url='https://imagistershop.ro/cart/payment_failed/',
+            )
+        self.assertEqual(md_order, 'md-test-uuid-999')
+        self.assertIn('ecclients-sandbox.btrl.ro', form_url)
+        called_url, called_kwargs = post_mock.call_args[0][0], post_mock.call_args[1]
+        self.assertTrue(called_url.endswith('/registerPreAuth.do'))
+        self.assertEqual(called_kwargs['data']['orderNumber'], f'IMG-{order.id}')
+        self.assertEqual(called_kwargs['data']['amount'], '4500')
+
+        order.gateway_order_id = md_order
+        order.save(update_fields=['gateway_order_id'])
+
+        # 2. payment_success with orderStatus=1 (pre-authorized) marks paid=True and status=AUTHORIZED
+        with patch('cart.bt_ipay.get_order_status', return_value={'paid': True, 'order_status': 1, 'status_label': 'AUTHORIZED'}):
+            res = self.client.get(f'/cart/payment_success/?orderId={md_order}')
+        self.assertEqual(res.status_code, 302)
+        order.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertTrue(order.paid)
+        self.assertEqual(order.payment_status, 'AUTHORIZED')
+        self.assertEqual(self.product.stock, 1)
+
+        # Login as superuser (no 2FA configured + ADMIN_2FA_REQUIRED=False) to run Admin lifecycle actions
+        admin_user = User.objects.create_superuser(username='btadmin', email='btadmin@example.com', password='AdminPassword123!')
+        self.client.force_login(admin_user)
+
+        # 3. Admin Deposit (deposit.do)
+        ok_json = MagicMock()
+        ok_json.json.return_value = {'errorCode': '0'}
+        with patch('cart.bt_ipay.requests.post', return_value=ok_json) as dep_mock:
+            dep_res = self.client.post(f'/admin/store/order/{order.id}/bt-deposit/', {'amount': '45.00'})
+        self.assertEqual(dep_res.status_code, 302)
+        self.assertTrue(dep_mock.call_args[0][0].endswith('/deposit.do'))
+        self.assertEqual(dep_mock.call_args[1]['data']['amount'], '4500')
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, 'DEPOSITED')
+        self.assertTrue(DataAccessLog.objects.filter(action='BT_IPAY_DEPOSIT', target_id=str(order.id)).exists())
+
+        # 4. Admin Refund (refund.do)
+        with patch('cart.bt_ipay.requests.post', return_value=ok_json) as ref_mock:
+            ref_res = self.client.post(f'/admin/store/order/{order.id}/bt-refund/', {'amount': '20.00'})
+        self.assertEqual(ref_res.status_code, 302)
+        self.assertTrue(ref_mock.call_args[0][0].endswith('/refund.do'))
+        self.assertEqual(ref_mock.call_args[1]['data']['amount'], '2000')
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, 'PARTIALLY_REFUNDED')
+        self.assertTrue(DataAccessLog.objects.filter(action='BT_IPAY_REFUND', target_id=str(order.id)).exists())
+
+        # 5. Admin Reverse (reverse.do) restores stock when unshipped
+        with patch('cart.bt_ipay.requests.post', return_value=ok_json) as rev_mock:
+            rev_res = self.client.post(f'/admin/store/order/{order.id}/bt-reverse/')
+        self.assertEqual(rev_res.status_code, 302)
+        self.assertTrue(rev_mock.call_args[0][0].endswith('/reverse.do'))
+        order.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(order.payment_status, 'REVERSED')
+        self.assertFalse(order.paid)
+        self.assertEqual(self.product.stock, 2)
+        self.assertTrue(DataAccessLog.objects.filter(action='BT_IPAY_REVERSE', target_id=str(order.id)).exists())

@@ -32,7 +32,13 @@
     <div style="background-color: #f8f9fa; padding: 16px; margin-top: 20px; border: 1px solid #e9ecef;">
         <p style="margin: 0 0 6px 0;"><strong>Cost livrare:</strong> {% if order.shipping_cost > 0 %}{{ order.shipping_cost }} RON{% else %}Gratuită{% endif %}</p>
         <p style="margin: 0 0 10px 0;"><strong>Total plătit (TVA inclus):</strong> <span style="font-size: 1.15em; color: #198754;">{{ order.amount_paid }} RON</span></p>
-        <p style="margin: 0;"><strong>Adresă de livrare:</strong><br>{{ order.shipping_address }}</p>
+        {% if order.phone %}<p style="margin: 0 0 6px 0;"><strong>Telefon curier:</strong> {{ order.phone }}</p>{% endif %}
+        <p style="margin: 0 0 6px 0;"><strong>Adresă de livrare:</strong><br>{{ order.shipping_address }}</p>
+        {% if order.customer_type == 'PJ' %}
+        <p style="margin: 10px 0 0 0;"><strong>Facturare Persoană Juridică:</strong><br>
+            {{ order.company_name }} • CUI: {{ order.company_cui }}{% if order.company_reg_com %} • Reg. Com.: {{ order.company_reg_com }}{% endif %}{% if order.billing_address %}<br>{{ order.billing_address }}{% endif %}
+        </p>
+        {% endif %}
     </div>
 
     <div style="margin-top: 22px; padding: 16px; border: 1px solid #e5e5e5; font-size: 13px; color: #444;">
@@ -44,6 +50,7 @@
             <a href="{{ domain }}/termeni-si-conditii/" style="color: #111;">Termeni și Condiții</a> •
             <a href="{{ domain }}/livrare-si-retur/" style="color: #111;">Politica de Retur</a> •
             <a href="{{ domain }}/formular-retur/" style="color: #111;">Formular de Retur Online</a> •
+            <a href="{{ domain }}/formular-retur/model-retragere.txt" style="color: #111;">Model Formular Retragere (OUG 34/2014)</a> •
             <a href="{{ domain }}/politica-de-confidentialitate/" style="color: #111;">Politica de Confidențialitate</a>
         </p>
     </div>

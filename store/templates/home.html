@@ -207,7 +207,8 @@
                                         <p class="fw-bold mb-0">
                                             {{ product.price }} RON
                                             {% if product.has_active_discount %}
-                                                <span class="text-muted text-decoration-line-through fw-normal small ms-1">{{ product.omnibus_reference_price }} RON</span>
+                                                <span class="text-muted text-decoration-line-through fw-normal small ms-1" title="Cel mai mic preț din ultimele 30 de zile (Omnibus)">{{ product.omnibus_reference_price }} RON</span>
+                                                <span class="text-muted fw-normal" style="font-size: 0.68rem;">(min. 30 zile)</span>
                                             {% endif %}
                                             <span class="text-muted fw-normal" style="font-size: 0.7rem;">
                                                 {% if product.category == 'SUN' %}(TVA inclus){% else %}(preț final, scutit TVA){% endif %}

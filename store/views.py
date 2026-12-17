@@ -111,6 +111,12 @@ def download_withdrawal_form(request):
 @csrf_exempt
 @require_POST
 def cookie_consent_log(request):
+    client_ip = request.META.get('REMOTE_ADDR', 'unknown')
+    rate_key = f"cookie_consent_rl:{client_ip}"
+    hits = cache.get(rate_key, 0)
+    if hits >= 30:
+        return JsonResponse({'error': 'Prea multe cereri.'}, status=429)
+
     try:
         data = json.loads(request.body.decode('utf-8'))
     except (ValueError, UnicodeDecodeError):
@@ -121,6 +127,7 @@ def cookie_consent_log(request):
     if not consent_id:
         return JsonResponse({'error': 'consent_id lipsă.'}, status=400)
 
+    cache.set(rate_key, hits + 1, timeout=300)
     CookieConsentLog.objects.create(
         consent_id=consent_id,
         banner_version=banner_version or 'v1.0',
@@ -176,42 +183,38 @@ def _process_return_submission(request, form):
         pass
 
 
-def livrare_si_retur(request):
+def _handle_return_page(request, template_name, redirect_name):
     if request.method == 'POST':
+        client_ip = request.META.get('REMOTE_ADDR', 'unknown')
+        rate_key = f"return_rl:{client_ip}"
+        attempts = cache.get(rate_key, 0)
+        if attempts >= 5:
+            messages.error(request, "Prea multe solicitări trimise. Vă rugăm să încercați din nou mai târziu.")
+            return redirect(redirect_name)
+
         form = ReturnRequestForm(request.POST)
         if form.is_valid():
+            cache.set(rate_key, attempts + 1, timeout=900)
             _process_return_submission(request, form)
             messages.success(
                 request,
                 "Solicitarea dvs. de retur a fost înregistrată cu succes! "
                 "Vă vom trimite un e-mail de confirmare după recepționarea și verificarea coletului."
             )
-            return redirect('livrare_si_retur')
-        else:
-            messages.error(request, "Vă rugăm să verificați câmpurile formularului de retur.")
+            return redirect(redirect_name)
+        messages.error(request, "Vă rugăm să verificați câmpurile formularului de retur.")
     else:
         form = ReturnRequestForm(initial=_get_initial_return_data(request))
 
-    return render(request, "livrare_si_retur.html", {"form": form})
+    return render(request, template_name, {"form": form})
+
+
+def livrare_si_retur(request):
+    return _handle_return_page(request, "livrare_si_retur.html", "livrare_si_retur")
 
 
 def formular_retur(request):
-    if request.method == 'POST':
-        form = ReturnRequestForm(request.POST)
-        if form.is_valid():
-            _process_return_submission(request, form)
-            messages.success(
-                request,
-                "Solicitarea dvs. de retur a fost înregistrată cu succes! "
-                "Vă vom trimite un e-mail de confirmare după recepționarea și verificarea coletului."
-            )
-            return redirect('formular_retur')
-        else:
-            messages.error(request, "Vă rugăm să verificați câmpurile formularului de retur.")
-    else:
-        form = ReturnRequestForm(initial=_get_initial_return_data(request))
-
-    return render(request, "formular_retur.html", {"form": form})
+    return _handle_return_page(request, "formular_retur.html", "formular_retur")
 
 
 # --- 2. SHOP & FILTERS ---
@@ -424,11 +427,16 @@ def product_detail(request, slug):
                 review = form.save(commit=False)
                 review.product = product
                 review.user = request.user
+                review.verified_purchase = OrderItem.objects.filter(
+                    order__user=request.user,
+                    order__paid=True,
+                    product=product,
+                ).exists()
                 review.save()
-                messages.success(request, "Review submitted successfully!")
+                messages.success(request, "Recenzia ta a fost publicată!")
                 return redirect('product_detail', slug=slug)
         else:
-            messages.error(request, "You must be logged in to review.")
+            messages.error(request, "Trebuie să fii autentificat pentru a lăsa o recenzie.")
             return redirect('login')
     else:
         form = ReviewForm()
@@ -439,6 +447,16 @@ def product_detail(request, slug):
         'form': form,
         'prescription_enabled': getattr(settings, 'PRESCRIPTION_ENABLED', False),
     })
+
+
+@login_required(login_url='login')
+@require_POST
+def delete_review(request, pk):
+    review = get_object_or_404(Review, pk=pk, user=request.user)
+    product_slug = review.product.slug
+    review.delete()
+    messages.success(request, "Recenzia ta a fost ștearsă.")
+    return redirect('product_detail', slug=product_slug)
 
 def try_on(request, pk):
     qs = Product.objects.all() if (request.user.is_authenticated and request.user.is_staff) else Product.objects.with_images()
@@ -542,10 +560,29 @@ def profile_export(request):
             'date_ordered': order.date_ordered.isoformat(),
             'amount_paid': str(order.amount_paid),
             'shipping_cost': str(order.shipping_cost),
+            'phone': order.phone,
             'shipping_address': order.shipping_address,
+            'customer_type': order.customer_type,
+            'company_name': order.company_name,
+            'company_cui': order.company_cui,
+            'company_reg_com': order.company_reg_com,
+            'billing_address': order.billing_address,
+            'terms_accepted': order.terms_accepted,
+            'terms_accepted_at': order.terms_accepted_at.isoformat() if order.terms_accepted_at else None,
             'paid': order.paid,
             'items': items_data,
         })
+
+    reviews_data = [
+        {
+            'product': f"{rev.product.brand} ({rev.product.color})",
+            'rating': rev.rating,
+            'comment': rev.comment,
+            'verified_purchase': rev.verified_purchase,
+            'date_added': rev.date_added.isoformat(),
+        }
+        for rev in Review.objects.filter(user=user).select_related('product')
+    ]
 
     returns_data = [
         {
@@ -567,6 +604,7 @@ def profile_export(request):
             'date_joined': user.date_joined.isoformat(),
         },
         'orders': orders_data,
+        'reviews': reviews_data,
         'return_requests': returns_data,
     }
     DataAccessLog.objects.create(
@@ -596,6 +634,17 @@ def profile_delete(request):
     # Preserve fiscal Order records (Legea contabilității 82/1991), disassociating user FK
     Order.objects.filter(user=user).update(user=None)
     OrderItem.objects.filter(user=user).update(user=None)
+    # Anonymize non-refunded return requests; keep approved/refunded fiscal trail unlinked
+    ReturnRequest.objects.filter(user=user, status__in=('pending', 'rejected')).update(
+        user=None,
+        full_name='[CONT ȘTERS]',
+        email='anonimizat@gdpr.invalid',
+        phone='',
+        iban='',
+        account_holder='',
+        observations='',
+        gdpr_anonymized=True,
+    )
     ReturnRequest.objects.filter(user=user).update(user=None)
     DataAccessLog.objects.create(
         actor=None,

@@ -1,7 +1,9 @@
 import re
 from django.conf import settings
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
+from django.core.validators import validate_email
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -40,14 +42,14 @@ def _validate_rx_data(prescription_data):
     return None
 
 
-def _fulfill_paid_order(order, base_url=''):
-    """Idempotently marks an order as paid and sends customer + admin emails."""
+def _fulfill_paid_order(order, base_url='', gateway_status=None):
+    """Idempotently marks an order as paid/authorized and sends customer + admin emails."""
     with transaction.atomic():
         locked_order = Order.objects.select_for_update().get(pk=order.pk)
         if locked_order.paid:
             return False
         locked_order.paid = True
-        locked_order.payment_status = 'PAID'
+        locked_order.payment_status = 'AUTHORIZED' if gateway_status == 1 else 'PAID'
         locked_order.save()
 
     order_items = list(OrderItem.objects.filter(order=locked_order).select_related('product'))
@@ -247,10 +249,38 @@ def process_order(request):
 
     full_name = (request.POST.get('full_name') or '').strip()
     email = (request.POST.get('email') or '').strip()
+    phone = (request.POST.get('phone') or '').strip()
     shipping_address = (request.POST.get('shipping_address') or '').strip()
+    customer_type = (request.POST.get('customer_type') or 'PF').strip().upper()
+    if customer_type not in ('PF', 'PJ'):
+        customer_type = 'PF'
+    company_name = (request.POST.get('company_name') or '').strip()
+    company_cui = (request.POST.get('company_cui') or '').strip()
+    company_reg_com = (request.POST.get('company_reg_com') or '').strip()
+    billing_address = (request.POST.get('billing_address') or '').strip()
+    terms_accepted = request.POST.get('terms_accepted') in ('on', 'true', '1', 'True')
 
-    if not full_name or not email or not shipping_address:
-        messages.error(request, "Te rugăm să completezi toate câmpurile obligatorii pentru livrare.")
+    if not full_name or not email or not phone or not shipping_address:
+        messages.error(request, "Te rugăm să completezi toate câmpurile obligatorii pentru livrare (nume, email, telefon, adresă).")
+        return redirect('checkout')
+
+    try:
+        validate_email(email)
+    except ValidationError:
+        messages.error(request, "Adresa de email introdusă nu este validă.")
+        return redirect('checkout')
+
+    phone_digits = re.sub(r'\D', '', phone)
+    if len(phone_digits) < 7 or len(phone) > 50:
+        messages.error(request, "Numărul de telefon introdus nu este valid.")
+        return redirect('checkout')
+
+    if customer_type == 'PJ' and (not company_name or not company_cui):
+        messages.error(request, "Pentru facturare pe persoană juridică, denumirea firmei și CUI-ul sunt obligatorii.")
+        return redirect('checkout')
+
+    if not terms_accepted:
+        messages.error(request, "Pentru a plasa comanda este necesar să accepți Termenii și Condițiile.")
         return redirect('checkout')
 
     if not bt_ipay.is_configured():
@@ -266,9 +296,17 @@ def process_order(request):
         user=user,
         full_name=full_name,
         email=email,
+        phone=phone,
         shipping_address=shipping_address,
+        customer_type=customer_type,
+        company_name=company_name if customer_type == 'PJ' else '',
+        company_cui=company_cui if customer_type == 'PJ' else '',
+        company_reg_com=company_reg_com if customer_type == 'PJ' else '',
+        billing_address=billing_address if customer_type == 'PJ' else '',
         shipping_cost=shipping_cost,
         amount_paid=grand_total,
+        terms_accepted=True,
+        terms_accepted_at=timezone.now(),
         rx_consent_given=has_rx,
         rx_consent_timestamp=timezone.now() if has_rx else None,
         paid=False,
@@ -359,13 +397,30 @@ def payment_success(request):
         return redirect('home')
 
     base_url = request.build_absolute_uri('/').rstrip('/')
-    _fulfill_paid_order(order, base_url=base_url)
+    _fulfill_paid_order(order, base_url=base_url, gateway_status=status_info.get('order_status'))
 
     cart = Cart(request)
     cart.clear()
 
+    request.session['last_confirmed_order_id'] = order.id
     messages.success(request, f"Plata a fost confirmată! Comanda #{order.id} a fost înregistrată și veți primi confirmarea pe email.")
-    return redirect('home')
+    return redirect('order_confirmation')
+
+
+def order_confirmation(request):
+    order_id = request.session.get('last_confirmed_order_id')
+    if not order_id:
+        return redirect('home')
+    order = Order.objects.filter(id=order_id, paid=True).first()
+    if not order:
+        return redirect('home')
+    order_items = list(OrderItem.objects.filter(order=order).select_related('product'))
+    has_rx = any(item.has_rx for item in order_items)
+    return render(request, 'order_confirmation.html', {
+        'order': order,
+        'order_items': order_items,
+        'has_rx': has_rx,
+    })
 
 
 @csrf_exempt
@@ -398,7 +453,7 @@ def bt_ipay_callback(request):
 
     if status_info.get('paid'):
         base_url = request.build_absolute_uri('/').rstrip('/')
-        _fulfill_paid_order(order, base_url=base_url)
+        _fulfill_paid_order(order, base_url=base_url, gateway_status=status_info.get('order_status'))
     else:
         order.payment_status = f"GATEWAY_STATUS_{status_info.get('order_status')}"
         order.save(update_fields=['payment_status'])

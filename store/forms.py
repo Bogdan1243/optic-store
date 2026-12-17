@@ -35,6 +35,7 @@ class CustomRegisterForm(UserCreationForm):
 
 
 class ReturnRequestForm(forms.ModelForm):
+    website = forms.CharField(required=False, widget=forms.HiddenInput())
     accept_conditions = forms.BooleanField(
         required=True,
         label="Confirm că am luat cunoștință de condițiile de retur și de excepțiile legale (lentile cu dioptrii personalizate, produse desigilate din motive de igienă).",
@@ -110,6 +111,12 @@ class ReturnRequestForm(forms.ModelForm):
                 'style': 'background-color: #fafafa; border: 1px solid #e5e5e5;'
             }),
         }
+
+    def clean_website(self):
+        val = (self.cleaned_data.get('website') or '').strip()
+        if val:
+            raise forms.ValidationError("Spam detectat.")
+        return val
 
     def clean(self):
         cleaned_data = super().clean()
