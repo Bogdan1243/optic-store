@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block title %}Confirmare Comandă #{{ order.id }} — Imagister{% endblock %}
+{% block content %}
+<div class="container py-5 my-4" style="max-width: 820px; min-height: 65vh;">
+    <div class="bg-white border p-4 p-md-5 shadow-sm">
+        <div class="text-center mb-4 pb-3 border-bottom">
+            <span class="badge bg-success rounded-0 text-uppercase px-3 py-2 mb-3" style="letter-spacing: 1.5px;">Plată confirmată</span>
+            <h1 class="premium-heading display-5 fw-bold mb-2">Îți mulțumim pentru comandă!</h1>
+            <p class="text-muted mb-0">
+                Comanda <strong>#{{ order.id }}</strong> din <strong>{{ order.date_ordered|date:"d.m.Y H:i" }}</strong> a fost înregistrată.
+                Confirmarea a fost trimisă pe adresa <strong>{{ order.email }}</strong>.
+            </p>
+        </div>
+
+        <h2 class="h6 text-uppercase fw-bold mb-3" style="letter-spacing: 1.5px;">Sumar produse</h2>
+        <div class="mb-4">
+            {% for item in order_items %}
+            <div class="d-flex justify-content-between py-2 border-bottom small">
+                <div>
+                    <strong>{{ item.product.brand }}</strong> — {{ item.product.color }}
+                    <span class="text-muted">× {{ item.quantity }}</span>
+                    {% if item.has_rx %}
+                        <span class="badge bg-dark rounded-0 ms-2">Cu prescripție (Art. 9 GDPR)</span>
+                    {% endif %}
+                </div>
+                <div class="fw-semibold">{{ item.price }} RON</div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="bg-light border p-3 mb-4 small">
+            <div class="d-flex justify-content-between mb-1">
+                <span>Cost livrare:</span>
+                <span>{% if order.shipping_cost > 0 %}{{ order.shipping_cost }} RON{% else %}Gratuită{% endif %}</span>
+            </div>
+            <div class="d-flex justify-content-between fw-bold fs-6 pt-2 border-top">
+                <span>Total plătit (preț final):</span>
+                <span>{{ order.amount_paid }} RON</span>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4 small">
+            <div class="col-md-6">
+                <div class="border p-3 h-100">
+                    <div class="text-uppercase fw-bold mb-2" style="letter-spacing: 1px;">Date livrare</div>
+                    <div><strong>{{ order.full_name }}</strong></div>
+                    {% if order.phone %}<div>Tel: {{ order.phone }}</div>{% endif %}
+                    <div class="text-muted mt-1">{{ order.shipping_address }}</div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="border p-3 h-100">
+                    <div class="text-uppercase fw-bold mb-2" style="letter-spacing: 1px;">Facturare</div>
+                    {% if order.customer_type == 'PJ' %}
+                        <div><strong>{{ order.company_name }}</strong></div>
+                        <div>CUI: {{ order.company_cui }}{% if order.company_reg_com %} • Reg. Com.: {{ order.company_reg_com }}{% endif %}</div>
+                        {% if order.billing_address %}<div class="text-muted mt-1">{{ order.billing_address }}</div>{% endif %}
+                    {% else %}
+                        <div>Persoană fizică — {{ order.full_name }}</div>
+                        <div class="text-muted mt-1">Factura fiscală se emite conform datelor comenzii.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="border p-3 mb-4 small text-muted" style="line-height: 1.6;">
+            <strong>Dreptul de retragere (OUG nr. 34/2014):</strong> Aveți dreptul de retragere în 14 zile calendaristice de la primirea coletului{% if has_rx %} (cu excepția lentilelor personalizate cu dioptrii){% endif %}.
+            <div class="mt-2">
+                <a href="{% url 'download_withdrawal_form' %}" class="text-dark text-decoration-underline me-3">Descarcă formular-tip retragere</a>
+                <a href="{% url 'formular_retur' %}?order={{ order.id }}" class="text-dark text-decoration-underline me-3">Formular de Retur Online</a>
+                <a href="{% url 'terms_conditions' %}" class="text-dark text-decoration-underline">Termeni și Condiții</a>
+            </div>
+        </div>
+
+        <div class="text-center">
+            <a href="{% url 'shop' %}" class="btn btn-premium px-5 py-3">Continuă cumpărăturile</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

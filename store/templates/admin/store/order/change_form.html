@@ -1,0 +1,65 @@
+{% extends "admin/change_form.html" %}
+{% load admin_urls %}
+
+{% block object-tools %}
+    {{ block.super }}
+    {% if change and not is_popup and original %}
+    <div style="margin: 12px 0 20px 0; padding: 14px 18px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 4px; color: #1e293b;">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px;">
+            <div>
+                <strong style="font-size: 14px;">BT iPay (2-Phase) — Ciclu Tranzacție</strong>
+                <div style="font-size: 12px; color: #475569; margin-top: 4px;">
+                    <strong>orderNumber:</strong> <code>IMG-{{ original.id }}</code>
+                    &nbsp;|&nbsp;
+                    <strong>mdOrder:</strong> <code>{{ original.gateway_order_id|default:"Nesetat" }}</code>
+                    &nbsp;|&nbsp;
+                    <strong>Status:</strong> <code>{{ original.payment_status }}</code>
+                    &nbsp;|&nbsp;
+                    <strong>Total:</strong> {{ original.amount_paid }} RON
+                </div>
+                {% if original.payment_status == 'AUTHORIZED' %}
+                <div style="font-size: 12px; color: #b45309; font-weight: 600; margin-top: 4px;">
+                    Atenție: Tranzacția este preautorizată (APPROVED). Execută <em>Deposit</em> în maximum 5 zile pentru a încasa suma!
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if original.gateway_order_id %}
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-top: 8px; border-top: 1px solid #e2e8f0;">
+            <form method="post" action="{% url 'admin:order-bt-deposit' original.id %}" style="display: inline-flex; gap: 6px; align-items: center; margin: 0;">
+                {% csrf_token %}
+                <label for="bt_deposit_amount" style="font-size: 12px; font-weight: 600;">Sumă Deposit (RON):</label>
+                <input id="bt_deposit_amount" type="number" step="0.01" min="0.01" max="{{ original.amount_paid }}" name="amount" value="{{ original.amount_paid }}" style="width: 90px; padding: 4px 6px;">
+                <button type="submit" class="button" style="background: #15803d; color: #fff; border: none; padding: 6px 12px; cursor: pointer;">
+                    💳 Deposit (Încasează)
+                </button>
+            </form>
+
+            <form method="post" action="{% url 'admin:order-bt-reverse' original.id %}" style="display: inline-flex; margin: 0;">
+                {% csrf_token %}
+                <button type="submit" class="button" style="background: #b45309; color: #fff; border: none; padding: 6px 12px; cursor: pointer;">
+                    ↩️ Reverse (Anulează Preautorizarea)
+                </button>
+            </form>
+
+            <form method="post" action="{% url 'admin:order-bt-refund' original.id %}" style="display: inline-flex; gap: 6px; align-items: center; margin: 0;">
+                {% csrf_token %}
+                <label for="bt_refund_amount" style="font-size: 12px; font-weight: 600;">Sumă Refund (RON):</label>
+                <input id="bt_refund_amount" type="number" step="0.01" min="0.01" max="{{ original.amount_paid }}" name="amount" value="{{ original.amount_paid }}" style="width: 90px; padding: 4px 6px;">
+                <button type="submit" class="button" style="background: #b91c1c; color: #fff; border: none; padding: 6px 12px; cursor: pointer;">
+                    💸 Refund (Rambursează)
+                </button>
+            </form>
+
+            <form method="post" action="{% url 'admin:order-bt-status' original.id %}" style="display: inline-flex; margin: 0;">
+                {% csrf_token %}
+                <button type="submit" class="button" style="background: #334155; color: #fff; border: none; padding: 6px 12px; cursor: pointer;">
+                    🔄 Verifică Status BT
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+{% endblock %}
